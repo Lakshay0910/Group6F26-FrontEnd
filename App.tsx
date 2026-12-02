@@ -33,22 +33,43 @@ import type {
   MotionStats,
   MotionSubscription,
 } from './services/motionService';
+
 import { calculateDrivingScore } from './services/drivingScoreService';
 
-type Page = 'login' | 'register' | 'driver' | 'active' | 'history' | 'details' | 'analytics' | 'links' | 'parent' | 'profile' | 'settings';
+// Lakshay's driving rewards component.
+import DrivingRewards from './components/DrivingRewards';
 
-type Trip = {
-  id: number;
-  date: string;
-  start: string;
-  end: string;
-  minutes: number;
-  distance: number;
-  score: number | null;
-  speeding: number;
-  braking: number;
-  acceleration: number;
-};
+// Available application screens.
+type Page =
+  | 'login'
+  | 'register'
+  | 'driver'
+  | 'active'
+  | 'history'
+  | 'details'
+  | 'analytics'
+  | 'links'
+  | 'parent'
+  | 'rewards'
+  | 'profile'
+  | 'settings';
+
+  type Trip = {
+    id: number;
+    // Original timestamps used for sorting and filtering.
+    startedAt?: string;
+    endedAt?: string;
+    // Formatted dates and times used for displaying information.
+    date: string;
+    start: string;
+    end: string;
+    minutes: number;
+    distance: number;
+    score: number | null;
+    speeding: number;
+    braking: number;
+    acceleration: number;
+  };
 const DEMO_TRIPS: Trip[] = [
   { id: 1, date: 'Nov 2, 2026', start: '8:15 AM', end: '8:43 AM', minutes: 28, distance: 18.4, score: 88, speeding: 1, braking: 0, acceleration: 1 },
   { id: 2, date: 'Nov 1, 2026', start: '5:40 PM', end: '6:15 PM', minutes: 35, distance: 22.1, score: 82, speeding: 1, braking: 1, acceleration: 1 },
@@ -56,6 +77,27 @@ const DEMO_TRIPS: Trip[] = [
   { id: 4, date: 'Oct 30, 2026', start: '6:10 PM', end: '6:29 PM', minutes: 19, distance: 9.8, score: 84, speeding: 1, braking: 1, acceleration: 0 },
   { id: 5, date: 'Oct 29, 2026', start: '8:20 AM', end: '8:45 AM', minutes: 25, distance: 14.1, score: 86, speeding: 0, braking: 0, acceleration: 1 },
 ];
+
+const calculateAverage = (tripList: Trip[]): number | null => {
+
+  // Exclude trips with insufficient GPS data.
+  const scoredTrips = tripList.filter(
+    (trip): trip is Trip & { score: number } =>
+      trip.score !== null
+  );
+
+  // Return null when no valid scores are available.
+  if (scoredTrips.length === 0) return null;
+
+  // Calculate the average using valid scores only.
+  const total = scoredTrips.reduce(
+    (sum, trip) => sum + trip.score,
+    0
+  );
+
+  return Math.round(total / scoredTrips.length);
+};
+
 const C = { black: '#262626', gray: '#666666', line: '#BABABA', light: '#F2F2F2', white: '#FFFFFF' };
 function Button({ text, onPress, outline = false }: { text: string; onPress: () => void; outline?: boolean }) {
   return <Pressable onPress={onPress} style={[styles.button, outline && styles.outlineButton]}><Text style={[styles.buttonText, outline && styles.outlineButtonText]}>{text}</Text></Pressable>;
@@ -85,6 +127,62 @@ export default function App() {
   const [pending, setPending] = useState(true);
   const [approved, setApproved] = useState(true);
   const [trips, setTrips] = useState<Trip[]>(DEMO_TRIPS);
+  const [scoreCardWidth, setScoreCardWidth] = useState(300);
+  const today = new Date();
+
+// Start of the current week (Monday)
+const weekStart = new Date(
+  today.getFullYear(),
+  today.getMonth(),
+  today.getDate() - ((today.getDay() + 6) % 7)
+);
+
+// Start of the current month
+const monthStart = new Date(
+  today.getFullYear(),
+  today.getMonth(),
+  1
+);
+
+// Convert the trip's date into a Date object
+// Prepare completed trips for history and dashboard calculations.
+const completedTrips = trips
+  .map(trip => ({
+    ...trip,
+
+    // Use the original backend timestamp when available.
+    // Fall back to the formatted date for older demo trips.
+    tripDate: new Date(trip.startedAt ?? trip.date),
+  }))
+
+  // Exclude trips with invalid timestamps.
+  .filter(trip => !isNaN(trip.tripDate.getTime()))
+
+  // Sort trips from newest to oldest.
+  .sort((a, b) => {
+    return b.tripDate.getTime() - a.tripDate.getTime();
+  });
+
+
+
+
+
+
+const recentScore = completedTrips.length > 0
+  ? completedTrips[0].score
+  : null;
+
+const weeklyScore = calculateAverage(
+  completedTrips.filter(
+    trip => trip.tripDate >= weekStart && trip.tripDate <= today
+  )
+);
+
+const monthlyScore = calculateAverage(
+  completedTrips.filter(
+    trip => trip.tripDate >= monthStart && trip.tripDate <= today
+  )
+);
   const [chosen, setChosen] = useState<Trip>(DEMO_TRIPS[0]);
   const [seconds, setSeconds] = useState(0);
   const [started, setStarted] = useState(false);
@@ -120,6 +218,22 @@ export default function App() {
 
   // Indicates whether motion sensors are available and enabled.
   const [motionEnabled, setMotionEnabled] = useState(false);
+
+  // Calculate the beginning of the last seven calendar days.
+  const sevenDaysAgo = new Date();
+  sevenDaysAgo.setHours(0, 0, 0, 0);
+  sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 6);
+
+  // Filter completed trips based on the selected date range.
+  const filteredTrips = range === 'Last 7 days'
+    ? completedTrips.filter(trip => trip.tripDate >= sevenDaysAgo)
+    : completedTrips;
+
+  // Calculate the total distance of the filtered trips.
+  const filteredDistance = filteredTrips.reduce(
+    (total, trip) => total + trip.distance,
+    0
+  );
 
   //firebase authentication check
   useEffect(() => {
@@ -395,6 +509,10 @@ const score = scoredTrips.length > 0
       const trip: Trip = {
         id: Number(data.trip.id),
 
+        // Preserve original timestamps for accurate sorting and filtering.
+        startedAt: date.toISOString(),
+        endedAt: endDate.toISOString(),
+
         date: date.toLocaleDateString("en-US", {
           month: "short",
           day: "numeric",
@@ -438,8 +556,10 @@ const score = scoredTrips.length > 0
         ),
       ]);
 
+      // Select the newly completed trip.
       setChosen(trip);
-      setPage("history");
+      // Automatically display the completed trip summary.
+      setPage("details");
 
       setNotice("Trip completed successfully.");
 
@@ -559,11 +679,25 @@ const score = scoredTrips.length > 0
     }
   };
 
+  // Header title and subtitle for each application screen.
   const headerData: Record<Page, [string, string]> = {
-    login: ['Login', 'Access your driver or parent account'], register: ['Driver Registration', 'Create your driver account'], driver: ['Driver Dashboard', 'Alex Rivera · Driver account'], active: ['Active Trip', 'Alex Rivera · Demo trip in progress'], history: ['Trip History', 'Alex Rivera · Completed trips'], details: ['Trip Details', 'Alex Rivera · Completed trip'], analytics: ['Driving Analytics', 'Alex Rivera · Last 7 days'], links: ['Account Linking', parent ? 'Parent account · Demo access' : 'Alex Rivera · You control parent access'], parent: ['Parent Dashboard', 'Taylor Rivera · Parent account'],
+    login: ['Login', 'Access your driver or parent account'],
+    register: ['Driver Registration', 'Create your driver account'],
+    driver: ['Driver Dashboard', 'Alex Rivera · Driver account'],
+    active: ['Active Trip', 'Alex Rivera · Trip in progress'],
+    history: ['Trip History', 'Alex Rivera · Completed trips'],
+    details: ['Trip Details', 'Alex Rivera · Completed trip'],
+    analytics: ['Driving Analytics', 'Alex Rivera · Last 7 days'],
+    links: [
+      'Account Linking',
+      parent
+        ? 'Parent account · Demo access'
+        : 'Alex Rivera · You control parent access'
+    ],
+    parent: ['Parent Dashboard', 'Taylor Rivera · Parent account'],
+    rewards: ['Driving Rewards', 'Explore rewards for safe driving'],
     profile: ['Driver Profile', 'Manage your account information'],
     settings: ['Account Settings', 'Manage your account and get help'],
-
   };
   const isAuth = page === 'login' || page === 'register';
   const [title, subtitle] = headerData[page];
@@ -591,11 +725,178 @@ const score = scoredTrips.length > 0
       {page === 'login' && <Section><Heading>Welcome back.</Heading><Text style={styles.description}>Log in to view your trips or the driving summaries shared with you.</Text><Field title="Email" value={email} onChange={setEmail} placeholder="you@example.com" /><Field title="Password" value={password} onChange={setPassword} placeholder="Enter your password" secure />
         <View style={{ marginBottom: 16 }}><Text style={styles.label}>Demo account type</Text><View style={styles.choiceRow}><Pressable onPress={() => setParent(false)} style={[styles.choice, !parent && styles.choiceActive]}><Text>Driver</Text></Pressable><Pressable onPress={() => setParent(true)} style={[styles.choice, parent && styles.choiceActive]}><Text>Parent</Text></Pressable></View></View>
         <Button text="Login" onPress={signIn} /><Pressable onPress={() => { setNotice(''); setPage('register'); }}><Text style={styles.centered}>New driver?  <Text style={styles.underlined}>Create an account</Text></Text></Pressable><View style={styles.note}><Text style={styles.noteTitle}>For parents</Text><Text style={styles.muted}>A driver’s approval will be required to access driving information in the planned full system.</Text></View></Section>}
-      {page === 'register' && <Section><Heading>Understand your driving.</Heading><Text style={styles.description}>Record trips with your smartphone and review your driving habits.</Text><Field title="Name" value={name} onChange={setName} placeholder="Full name" /><Field title="Email" value={email} onChange={setEmail} placeholder="you@example.com" /><Field title="Password" value={password} onChange={setPassword} placeholder="Create a password" secure /><Text style={[styles.muted, { marginTop: -10, marginBottom: 20 }]}>Use at least 8 characters.</Text><Button text="Sign Up" onPress={register} /><Pressable onPress={() => { setNotice(''); setPage('login'); }}><Text style={styles.centered}>Already have an account?  <Text style={styles.underlined}>Login</Text></Text></Pressable><View style={styles.note}><Text style={styles.noteTitle}>Your driving information stays yours.</Text><Text style={styles.muted}>Parents can view authorized information only after you approve an account link in the planned system.</Text></View></Section>}
-      {page === 'driver' && <Section><Box><Heading>Your driving score</Heading><View style={styles.spaceBetween}><Text style={styles.bigScore}>{score ?? "N/A"}<Text style={styles.scoreSuffix}>{score !== null ? " / 100" : ""}</Text></Text><Text style={styles.muted}>Last 7 days</Text></View><Text style={styles.muted}>{trips.length} completed trips · {totalKm.toFixed(1)} km</Text></Box><View style={{ height: 20 }} /><Button text="Start Trip" onPress={beginTrip} /><Text style={[styles.muted, { marginTop: 10 }]}>Start a trip to record GPS data and analyse your driving behaviour.</Text><View style={[styles.spaceBetween, { marginTop: 27, marginBottom: 13 }]}><Heading>Recent trips</Heading><Text style={styles.underlined} onPress={() => setPage('history')}>View all</Text></View>{trips.slice(0, 3).map(t => <TripRow key={t.id} trip={t} open={() => openTrip(t)} />)}<Text style={[styles.muted, { marginTop: 22 }]}>
-        Manage who can view your driving information in Links.
-      </Text>
+        {page === 'register' && (
+        <Section>
+          <Heading>Understand your driving.</Heading>
 
+          <Text style={styles.description}>
+            Record trips with your smartphone and review your driving habits.
+          </Text>
+
+          <Field
+            title="Name"
+            value={name}
+            onChange={setName}
+            placeholder="Full name"
+          />
+
+          <Field
+            title="Email"
+            value={email}
+            onChange={setEmail}
+            placeholder="you@example.com"
+          />
+
+          <Field
+            title="Password"
+            value={password}
+            onChange={setPassword}
+            placeholder="Create a password"
+            secure
+          />
+
+          <Text style={[styles.muted, {
+            marginTop: -10,
+            marginBottom: 20
+          }]}>
+            Use at least 8 characters.
+          </Text>
+
+          <Button text="Sign Up" onPress={register} />
+
+          <Pressable onPress={() => {
+            setNotice('');
+            setPage('login');
+          }}>
+            <Text style={styles.centered}>
+              Already have an account?{' '}
+              <Text style={styles.underlined}>Login</Text>
+            </Text>
+          </Pressable>
+
+          <View style={styles.note}>
+            <Text style={styles.noteTitle}>
+              Your driving information stays yours.
+            </Text>
+            <Text style={styles.muted}>
+              Parents can view authorized information only after
+              you approve an account link in the planned system.
+            </Text>
+          </View>
+        </Section>
+      )}
+
+      {page === 'driver' && <Section>
+
+        <Heading>Your driving scores</Heading>
+
+        {/* Swipeable driving score dashboard */}
+        <View
+          onLayout={(event) => {
+            setScoreCardWidth(event.nativeEvent.layout.width);
+          }}
+        >
+          <ScrollView
+            horizontal
+            pagingEnabled
+            showsHorizontalScrollIndicator={false}
+            style={{ marginTop: 12 }}
+          >
+            {[
+              {
+                title: 'Recent Trip',
+                value: recentScore,
+                period: 'Latest completed trip'
+              },
+              {
+                title: 'Weekly Average',
+                value: weeklyScore,
+                period: 'Current week'
+              },
+              {
+                title: 'Monthly Average',
+                value: monthlyScore,
+                period: 'Current month'
+              },
+            ].map((item, index) => (
+              <View
+                key={index}
+                style={{
+                  width: scoreCardWidth,
+                  padding: 20,
+                  marginRight: 0,
+                  borderWidth: 1,
+                  borderColor: '#CCCCCC',
+                  borderRadius: 12,
+                  backgroundColor: '#FFFFFF',
+                }}
+              >
+                <Heading>{item.title}</Heading>
+
+                {item.value !== null ? (
+                  <Text style={styles.bigScore}>
+                    {item.value}
+                    <Text style={styles.scoreSuffix}>
+                      {' / 100'}
+                    </Text>
+                  </Text>
+                ) : (
+                  <Text style={styles.muted}>
+                    No driving score available
+                  </Text>
+                )}
+
+                <Text style={styles.muted}>
+                  {item.period}
+                </Text>
+              </View>
+            ))}
+          </ScrollView>
+        </View>
+
+        {/* Start actual GPS and motion tracking */}
+        <View style={{ height: 20 }} />
+
+        <Button text="Start Trip" onPress={beginTrip} />
+
+        <Text style={[styles.muted, { marginTop: 10 }]}>
+          Start a trip to record GPS data and analyse
+          your driving behaviour.
+        </Text>
+
+        {/* Recent trip history */}
+        <View style={[
+          styles.spaceBetween,
+          { marginTop: 27, marginBottom: 13 }
+        ]}>
+          <Heading>Recent trips</Heading>
+
+          <Text
+            style={styles.underlined}
+            onPress={() => setPage('history')}
+          >
+            View all
+          </Text>
+        </View>
+
+        {trips.slice(0, 3).map(t => (
+          <TripRow
+            key={t.id}
+            trip={t}
+            open={() => openTrip(t)}
+          />
+        ))}
+
+        <Text style={[styles.muted, { marginTop: 22 }]}>
+          Manage who can view your driving information in Links.
+        </Text>
+
+<View style={{ marginTop: 16 }}>
+  <Button
+    text="View Driving Rewards"
+    onPress={() => setPage('rewards')}
+  />
+</View>
 
         <View style={{ marginTop: 20 }}>
           <View style={{ marginBottom: 12 }}>
@@ -738,7 +1039,81 @@ const score = scoredTrips.length > 0
 
         </Section>
       )}
-      {page === 'history' && <Section><Pressable style={styles.selectRow} onPress={() => setRange(r => r === 'Last 7 days' ? 'All trips' : 'Last 7 days')}><Text>{range}</Text><Text>⌄</Text></Pressable><View style={styles.summary}><View><Text style={styles.summaryNumber}>{trips.length}</Text><Text style={styles.muted}>Completed trips</Text></View><View><Text style={styles.summaryNumber}>{totalKm.toFixed(1)} km</Text><Text style={styles.muted}>Total distance</Text></View></View><View style={[styles.spaceBetween, { marginBottom: 12 }]}><Heading>{range === 'Last 7 days' ? 'Oct 27 – Nov 2, 2026' : 'All demo trips'}</Heading><Text style={styles.muted}>Score</Text></View>{trips.map(t => <TripRow key={t.id} trip={t} open={() => openTrip(t)} />)}<Text style={[styles.muted, { marginTop: 20 }]}>Select a trip to review its driving events.</Text></Section>}
+            {page === 'history' && (
+        <Section>
+
+          {/* Toggle between recent trips and all trips */}
+          <Pressable
+            style={styles.selectRow}
+            onPress={() =>
+              setRange(r =>
+                r === 'Last 7 days'
+                  ? 'All trips'
+                  : 'Last 7 days'
+              )
+            }
+          >
+            <Text>{range}</Text>
+            <Text>⌄</Text>
+          </Pressable>
+
+          {/* Summary of filtered trips */}
+          <View style={styles.summary}>
+            <View>
+              <Text style={styles.summaryNumber}>
+                {filteredTrips.length}
+              </Text>
+              <Text style={styles.muted}>
+                Completed trips
+              </Text>
+            </View>
+
+            <View>
+              <Text style={styles.summaryNumber}>
+                {filteredDistance.toFixed(1)} km
+              </Text>
+              <Text style={styles.muted}>
+                Total distance
+              </Text>
+            </View>
+          </View>
+
+          <View style={[
+            styles.spaceBetween,
+            { marginBottom: 12 }
+          ]}>
+            <Heading>{range}</Heading>
+            <Text style={styles.muted}>Score</Text>
+          </View>
+
+          {/* Display an empty state or the filtered trips */}
+          {filteredTrips.length === 0 ? (
+            <Text style={[
+              styles.muted,
+              { marginTop: 20, textAlign: 'center' }
+            ]}>
+              {range === 'Last 7 days'
+                ? 'No completed trips in the last 7 days.'
+                : 'No trip history available. Your completed trips will appear here.'}
+            </Text>
+          ) : (
+            filteredTrips.map(t => (
+              <TripRow
+                key={t.id}
+                trip={t}
+                open={() => openTrip(t)}
+              />
+            ))
+          )}
+
+          {filteredTrips.length > 0 && (
+            <Text style={[styles.muted, { marginTop: 20 }]}>
+              Select a trip to review its driving events.
+            </Text>
+          )}
+
+        </Section>
+      )}
       {page === 'details' && <Section><Text onPress={() => setPage('history')} style={styles.back}>‹ Back to Trip History</Text><Heading>{chosen.date}</Heading><View style={[styles.spaceBetween, { marginVertical: 16 }]}><View><Text style={styles.muted}>Start time</Text><Text style={styles.label}>{chosen.start}</Text></View><View><Text style={styles.muted}>End time</Text><Text style={styles.label}>{chosen.end}</Text></View></View><View style={[styles.summary, styles.spaceBetween]}><Text><Text style={styles.noteTitle}>{chosen.minutes} min</Text> duration</Text><Text><Text style={styles.noteTitle}>{chosen.distance.toFixed(1)} km</Text> distance</Text></View><Heading>Recorded route</Heading><View style={styles.mapPlaceholder}><Text style={styles.muted}>Route visualization coming soon</Text><Text style={{ fontSize: 28, marginTop: 20 }}>○ ────── ●</Text><Text style={styles.muted}>Start{"        "}End</Text></View><Box><Heading>Trip driving score</Heading><Text style={styles.bigScore}>
   {chosen.score ?? "N/A"}
   <Text style={styles.scoreSuffix}>
@@ -746,6 +1121,20 @@ const score = scoredTrips.length > 0
   </Text>
 </Text><View style={styles.track}><View style={[styles.fill, { width: `${chosen.score ?? 0}%` as `${number}%` }]} /></View></Box><View style={[styles.spaceBetween, { marginTop: 24 }]}><Heading>Driving events</Heading><Text style={styles.muted}>{chosen.speeding + chosen.braking + chosen.acceleration} total</Text></View><EventRow label="Speeding" count={chosen.speeding} /><EventRow label="Harsh braking" count={chosen.braking} /><EventRow label="Sudden acceleration" count={chosen.acceleration} /></Section>}
       {page === 'analytics' && <Section><Box><Heading>Driving score</Heading><Text style={styles.bigScore}>{score ?? "N/A"}<Text style={styles.scoreSuffix}>{score !== null ? " / 100" : ""}</Text></Text><View style={styles.track}><View style={[styles.fill, { width: `${score ?? 0}%` as `${number}%` }]} /></View><Text style={styles.muted}>{trips.length} trips · {totalKm.toFixed(1)} km · Demo data</Text></Box><View style={[styles.spaceBetween, { marginTop: 25, marginBottom: 8 }]}><Heading>Driving events</Heading><Text style={styles.muted}>{events.speeding + events.braking + events.acceleration} total</Text></View><EventRow label="Speeding" sub="Speed-limit detection not enabled" count={events.speeding} /><EventRow label="Harsh braking" sub="Abrupt decreases in speed" count={events.braking} /><EventRow label="Sudden acceleration" sub="Rapid increases in speed" count={events.acceleration} /><View style={styles.note}><Text style={styles.noteTitle}>How your score is calculated</Text><Text style={styles.muted}>Driving scores are calculated using GPS speed changes, detected driving events and trip distance. Sufficient GPS data is required to calculate a score.</Text></View></Section>}
+            {/* Driving rewards and store discounts */}
+            {page === 'rewards' && (
+        <Section>
+          <Text
+            style={[styles.back, { marginBottom: 16 }]}
+            onPress={() => setPage('driver')}
+          >
+            ‹ Back to Dashboard
+          </Text>
+
+          <DrivingRewards drivingScore={monthlyScore} />
+
+        </Section>
+      )}
       {page === 'links' && <Section><Box><Heading>Send linking request</Heading><Field title="Parent email" value={parentEmail} onChange={setParentEmail} placeholder="parent@example.com" /><Button text="Send Request" onPress={() => setNotice(parentEmail.includes('@') ? 'Demo request recorded locally; no email was sent.' : 'Enter a valid parent email.')} /><Text style={[styles.muted, { marginTop: 10 }]}>Approved connections will share only permitted driving summaries.</Text></Box><View style={{ height: 16 }} /><Box><View style={styles.spaceBetween}><Heading>Pending request ({pending ? 1 : 0})</Heading><Text style={styles.muted}>NO ACCESS</Text></View>{pending ? <><Text style={styles.label}>Morgan Lee · Parent</Text><Text style={styles.muted}>Wants to link · Awaiting approval</Text><Text style={[styles.muted, { marginVertical: 12 }]}>Approve to share score, trip summaries and event counts. Reject to share nothing.</Text><View style={styles.choiceRow}><View style={{ flex: 1 }}><Button text="Approve" onPress={() => { setPending(false); setApproved(true); setNotice('Demo connection approved locally.'); }} /></View><View style={{ flex: 1 }}><Button text="Reject" outline onPress={() => { setPending(false); setNotice('Demo request rejected.'); }} /></View></View></> : <Text style={styles.muted}>No pending requests.</Text>}</Box><View style={{ height: 16 }} /><Box><Heading>Approved connection ({approved ? 1 : 0})</Heading>{approved ? <><Text style={styles.label}>Taylor Rivera · Parent</Text><Text style={[styles.muted, { marginVertical: 10 }]}>Shared: score, trip summaries and event counts. Not shared: live location or raw sensor data.</Text><Button text="Remove Connection" outline onPress={() => { setApproved(false); setNotice('Demo connection removed locally.'); }} /><Text style={[styles.muted, { marginTop: 10 }]}>Removing ends this simulated parent connection.</Text></> : <Text style={styles.muted}>No approved connections.</Text>}</Box></Section>}
       {page === 'parent' && <Section><View style={styles.spaceBetween}><Heading>Linked drivers (2)</Heading><Text style={styles.underlined} onPress={() => setPage('links')}>Manage links</Text></View><Text style={[styles.muted, { marginVertical: 14 }]}>Authorized summaries · Last 7 days · Demo data</Text><Box><View style={styles.spaceBetween}><Heading>Alex Rivera</Heading><Text>Driver approved</Text></View><View style={styles.spaceBetween}><Text style={styles.bigScore}>{score ?? "N/A"}<Text style={styles.scoreSuffix}>{score !== null ? " / 100" : ""}</Text></Text><Text style={styles.muted}>{trips.length} completed trips{'\n'}{totalKm.toFixed(1)} km</Text></View><Text>Latest: Nov 2 · 28 min · 18.4 km</Text><Text style={[styles.muted, { marginTop: 8 }]}>Speeding {events.speeding} · Braking {events.braking} · Acceleration {events.acceleration}</Text><View style={styles.rule} /><Text style={styles.muted}>Shared by Alex: score, trip summaries and event counts.</Text></Box><View style={{ height: 16 }} /><Box><Heading>Sam Rivera</Heading><View style={styles.spaceBetween}><Text style={styles.bigScore}>91<Text style={styles.scoreSuffix}> / 100</Text></Text><Text style={styles.muted}>4 completed trips{'\n'}62.3 km</Text></View><View style={styles.rule} /><Text style={styles.muted}>Shared by Sam: score and weekly totals only. Trip details and events are not authorized.</Text></Box><View style={styles.note}><Text style={styles.noteTitle}>Driver-controlled access</Text><Text style={styles.muted}>Only approved information is shown. Live location and raw sensor data are not shared.</Text></View><View style={{ marginTop: 15 }}>
         <Button text="Switch account" outline onPress={logout} />
