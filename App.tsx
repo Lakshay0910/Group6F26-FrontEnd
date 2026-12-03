@@ -447,6 +447,7 @@ const score = scoredTrips.length > 0
     }
   };
 
+ 
   const endTrip = async () => {
     const user = auth.currentUser;
 
@@ -455,7 +456,7 @@ const score = scoredTrips.length > 0
       return;
     }
 
-    // Prevent multiple simultaneous End Trip requests.
+    // Prevent multiple simultaneous requests.
     if (tripRequestPending.current) {
       return;
     }
@@ -465,6 +466,55 @@ const score = scoredTrips.length > 0
     try {
       const token = await user.getIdToken();
 
+      // Retrieve the latest sensor statistics.
+      const finalMotionStats = motionStatsRef.current;
+      const finalStats = gpsStatsRef.current;
+
+      // Calculate driving statistics before saving.
+      const drivingStats = calculateDrivingScore(
+        finalStats.route,
+        finalStats.distanceKm,
+        finalMotionStats.suddenMovements
+      );
+
+      // Prepare statistics for the backend.
+      const statistics = {
+        distance_km:
+          finalStats.route.length >= 2
+            ? Number(finalStats.distanceKm.toFixed(2))
+            : null,
+
+        max_speed_kmh:
+          finalStats.route.length > 0 &&
+          Number.isFinite(finalStats.maxSpeedKmh) &&
+          finalStats.maxSpeedKmh >= 0 &&
+          finalStats.maxSpeedKmh <= 200
+            ? finalStats.maxSpeedKmh
+            : null,
+
+        driving_score: drivingStats.score,
+
+        harsh_braking_count:
+          drivingStats.validSamples > 0
+            ? drivingStats.harshBraking
+            : null,
+
+        rapid_acceleration_count:
+          drivingStats.validSamples > 0
+            ? drivingStats.rapidAcceleration
+            : null,
+
+        sudden_movement_count:
+          drivingStats.suddenMovements > 0
+            ? drivingStats.suddenMovements
+            : null,
+
+        valid_gps_samples: drivingStats.validSamples,
+      };
+
+      console.log("Driving statistics:", statistics);
+
+      // Complete the trip and save statistics.
       const response = await fetch(
         "http://localhost:3000/api/trips/end",
         {
@@ -473,49 +523,34 @@ const score = scoredTrips.length > 0
             Authorization: `Bearer ${token}`,
             "Content-Type": "application/json",
           },
+          body: JSON.stringify(statistics),
         }
       );
 
       const data = await response.json();
 
       if (!response.ok) {
-        setNotice(data.message || "Unable to end trip.");
+        setNotice(
+          data.message || "Unable to end trip."
+        );
         return;
       }
 
-      // Stop GPS tracking after successful completion.
+      // Stop tracking after successful completion.
       deactivateGPS();
       deactivateMotion();
-
-      // Retrieve the final motion sensor statistics.
-      const finalMotionStats = motionStatsRef.current;
-
-      console.log("Completed trip motion summary:", finalMotionStats);
-
-      // Retrieve the latest recorded GPS statistics.
-      const finalStats = gpsStatsRef.current;
-
-      // Analyse the recorded GPS route and motion statistics.
-      const drivingStats = calculateDrivingScore(
-        finalStats.route,
-        finalStats.distanceKm,
-        finalMotionStats.suddenMovements
-      );
-
-      // Display the calculated results in the development terminal.
-      console.log("Driving analysis:", drivingStats);
-
-      // Stop the trip timer.
       setStarted(false);
 
-      const date = new Date(data.trip.started_at);
-      const endDate = new Date(data.trip.ended_at);
+      // Retrieve the saved trip from the backend.
+      const savedTrip = data.trip;
 
-      // Create a trip using actual GPS distance.
+      const date = new Date(savedTrip.started_at);
+      const endDate = new Date(savedTrip.ended_at);
+
+      // Update the existing trip history.
       const trip: Trip = {
-        id: Number(data.trip.id),
+        id: Number(savedTrip.id),
 
-        // Preserve original timestamps for accurate sorting and filtering.
         startedAt: date.toISOString(),
         endedAt: endDate.toISOString(),
 
@@ -539,22 +574,15 @@ const score = scoredTrips.length > 0
           (endDate.getTime() - date.getTime()) / 60000
         ),
 
-        // Actual distance calculated from GPS.
-        // Actual distance recorded during the trip.
-        distance: Number(finalStats.distanceKm.toFixed(2)),
+        distance: savedTrip.distance_km ?? 0,
+        score: savedTrip.driving_score ?? null,
 
-        // Calculated driving score.
-        score: drivingStats.score,
-
-        // Speed-limit detection is not implemented yet.
         speeding: 0,
-
-        // Detected driving events.
-        braking: drivingStats.harshBraking,
-        acceleration: drivingStats.rapidAcceleration,
+        braking: savedTrip.harsh_braking_count ?? 0,
+        acceleration:
+          savedTrip.rapid_acceleration_count ?? 0,
       };
 
-      // Add the completed trip to the local trip history.
       setTrips(previous => [
         trip,
         ...previous.filter(
@@ -562,42 +590,50 @@ const score = scoredTrips.length > 0
         ),
       ]);
 
-     // Select the newly completed trip.
-setChosen(trip);
+      setChosen(trip);
 
-// Prepare the completed trip summary.
-setCompletedTrip({
-  id: Number(data.trip.id),
-  started_at: data.trip.started_at,
-  ended_at: data.trip.ended_at,
-  driving_score: drivingStats.score,
-  distance_km: finalStats.distanceKm,
-  max_speed_kmh: finalStats.maxSpeedKmh,
-  harsh_braking_count: drivingStats.harshBraking,
-  rapid_acceleration_count: drivingStats.rapidAcceleration,
-  sudden_movement_count: drivingStats.suddenMovements,
-  valid_gps_samples: drivingStats.validSamples,
-});
-
-// Navigate to the End Trip Summary screen.
-setPage("summary");
-
-setNotice("Trip completed successfully.");
-
-      console.log("Completed trip GPS summary:", {
-        distanceKm: finalStats.distanceKm,
-        maxSpeedKmh: finalStats.maxSpeedKmh,
-        recordedPoints: finalStats.route.length,
+      // Display statistics returned by Supabase
+      // through the Express backend.
+      setCompletedTrip({
+        id: Number(savedTrip.id),
+        started_at: savedTrip.started_at,
+        ended_at: savedTrip.ended_at,
+        driving_score: savedTrip.driving_score,
+        distance_km: savedTrip.distance_km,
+        max_speed_kmh: savedTrip.max_speed_kmh,
+        harsh_braking_count:
+          savedTrip.harsh_braking_count,
+        rapid_acceleration_count:
+          savedTrip.rapid_acceleration_count,
+        sudden_movement_count:
+          savedTrip.sudden_movement_count,
+        valid_gps_samples:
+          savedTrip.valid_gps_samples,
       });
+
+      setPage("summary");
+
+      setNotice(
+        "Trip completed and driving statistics saved successfully."
+      );
+
+      console.log(
+        "Trip statistics saved in PostgreSQL:",
+        savedTrip
+      );
 
     } catch (error) {
       console.error("End Trip error:", error);
-      setNotice("Unable to connect to the backend.");
+
+      setNotice(
+        "Unable to complete the trip. Please try again."
+      );
 
     } finally {
       tripRequestPending.current = false;
     }
   };
+
 
   const openTrip = (trip: Trip) => { setChosen(trip); setPage('details'); };
 
