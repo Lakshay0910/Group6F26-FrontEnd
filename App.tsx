@@ -9,6 +9,9 @@ import { auth } from './firebaseConfig';
 
 import DriverProfile from './components/DriverProfile';
 import AccountSettings from './components/AccountSettings';
+import EndTripSummary, {
+  type TripSummary,
+} from './components/EndTripSummary';
 
 import React, { useEffect, useState, useRef } from 'react';
 import type { LocationSubscription } from 'expo-location';
@@ -52,7 +55,8 @@ type Page =
   | 'parent'
   | 'rewards'
   | 'profile'
-  | 'settings';
+  | 'settings'
+  | 'summary';
 
   type Trip = {
     id: number;
@@ -116,6 +120,8 @@ function TabBar({ page, navigate, parent }: { page: Page; navigate: (p: Page) =>
 }
 export default function App() {
   const [page, setPage] = useState<Page>('login');
+  const [completedTrip, setCompletedTrip] =
+  useState<TripSummary | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [parent, setParent] = useState(false);
@@ -556,12 +562,27 @@ const score = scoredTrips.length > 0
         ),
       ]);
 
-      // Select the newly completed trip.
-      setChosen(trip);
-      // Automatically display the completed trip summary.
-      setPage("details");
+     // Select the newly completed trip.
+setChosen(trip);
 
-      setNotice("Trip completed successfully.");
+// Prepare the completed trip summary.
+setCompletedTrip({
+  id: Number(data.trip.id),
+  started_at: data.trip.started_at,
+  ended_at: data.trip.ended_at,
+  driving_score: drivingStats.score,
+  distance_km: finalStats.distanceKm,
+  max_speed_kmh: finalStats.maxSpeedKmh,
+  harsh_braking_count: drivingStats.harshBraking,
+  rapid_acceleration_count: drivingStats.rapidAcceleration,
+  sudden_movement_count: drivingStats.suddenMovements,
+  valid_gps_samples: drivingStats.validSamples,
+});
+
+// Navigate to the End Trip Summary screen.
+setPage("summary");
+
+setNotice("Trip completed successfully.");
 
       console.log("Completed trip GPS summary:", {
         distanceKm: finalStats.distanceKm,
@@ -681,6 +702,7 @@ const score = scoredTrips.length > 0
 
   // Header title and subtitle for each application screen.
   const headerData: Record<Page, [string, string]> = {
+    summary: ['Trip Summary', 'Review your completed trip'],
     login: ['Login', 'Access your driver or parent account'],
     register: ['Driver Registration', 'Create your driver account'],
     driver: ['Driver Dashboard', 'Alex Rivera · Driver account'],
@@ -1114,7 +1136,17 @@ const score = scoredTrips.length > 0
 
         </Section>
       )}
-      {page === 'details' && <Section><Text onPress={() => setPage('history')} style={styles.back}>‹ Back to Trip History</Text><Heading>{chosen.date}</Heading><View style={[styles.spaceBetween, { marginVertical: 16 }]}><View><Text style={styles.muted}>Start time</Text><Text style={styles.label}>{chosen.start}</Text></View><View><Text style={styles.muted}>End time</Text><Text style={styles.label}>{chosen.end}</Text></View></View><View style={[styles.summary, styles.spaceBetween]}><Text><Text style={styles.noteTitle}>{chosen.minutes} min</Text> duration</Text><Text><Text style={styles.noteTitle}>{chosen.distance.toFixed(1)} km</Text> distance</Text></View><Heading>Recorded route</Heading><View style={styles.mapPlaceholder}><Text style={styles.muted}>Route visualization coming soon</Text><Text style={{ fontSize: 28, marginTop: 20 }}>○ ────── ●</Text><Text style={styles.muted}>Start{"        "}End</Text></View><Box><Heading>Trip driving score</Heading><Text style={styles.bigScore}>
+      {page === 'summary' && completedTrip && (
+  <EndTripSummary
+    trip={completedTrip}
+    onDashboard={() => {
+      setCompletedTrip(null);
+      setNotice('');
+      setPage('driver');
+    }}
+  />
+)}
+{page === 'details' && <Section><Text onPress={() => setPage('history')} style={styles.back}>‹ Back to Trip History</Text><Heading>{chosen.date}</Heading><View style={[styles.spaceBetween, { marginVertical: 16 }]}><View><Text style={styles.muted}>Start time</Text><Text style={styles.label}>{chosen.start}</Text></View><View><Text style={styles.muted}>End time</Text><Text style={styles.label}>{chosen.end}</Text></View></View><View style={[styles.summary, styles.spaceBetween]}><Text><Text style={styles.noteTitle}>{chosen.minutes} min</Text> duration</Text><Text><Text style={styles.noteTitle}>{chosen.distance.toFixed(1)} km</Text> distance</Text></View><Heading>Recorded route</Heading><View style={styles.mapPlaceholder}><Text style={styles.muted}>Route visualization coming soon</Text><Text style={{ fontSize: 28, marginTop: 20 }}>○ ────── ●</Text><Text style={styles.muted}>Start{"        "}End</Text></View><Box><Heading>Trip driving score</Heading><Text style={styles.bigScore}>
   {chosen.score ?? "N/A"}
   <Text style={styles.scoreSuffix}>
     {chosen.score !== null ? " / 100" : ""}
