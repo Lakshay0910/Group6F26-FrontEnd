@@ -60,6 +60,9 @@ type Page =
 
   type Trip = {
     id: number;
+      savedDistance?: number | null;
+  savedBraking?: number | null;
+  savedAcceleration?: number | null;
     // Original timestamps used for sorting and filtering.
     startedAt?: string;
     endedAt?: string;
@@ -132,7 +135,9 @@ export default function App() {
   const [notice, setNotice] = useState('');
   const [pending, setPending] = useState(true);
   const [approved, setApproved] = useState(true);
-  const [trips, setTrips] = useState<Trip[]>(DEMO_TRIPS);
+  const [trips, setTrips] = useState<Trip[]>([]);
+const [historyLoading, setHistoryLoading] = useState(false);
+const [historyError, setHistoryError] = useState('');
   const [scoreCardWidth, setScoreCardWidth] = useState(300);
   const today = new Date();
 
@@ -242,21 +247,158 @@ const monthlyScore = calculateAverage(
   );
 
   //firebase authentication check
+
+  // Load saved trips for the authenticated driver.
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, (user) => {
-      setIsAuthenticated(!!user);
+    let requestVersion = 0;
+    let disposed = false;
 
-      if (user) {
+    const unsubscribe = onAuthStateChanged(
+      auth,
+      async (user) => {
+        const version = ++requestVersion;
+
+        setIsAuthenticated(!!user);
+        setTrips([]);
+        setCompletedTrip(null);
+        setHistoryError('');
+
+        if (!user) {
+          setParent(false);
+          setPage('login');
+          setHistoryLoading(false);
+          setAuthLoading(false);
+          return;
+        }
+
         setPage('driver');
-      } else {
-        setParent(false);
-        setPage('login');
+        setHistoryLoading(true);
+
+        try {
+          const token = await user.getIdToken();
+
+          const response = await fetch(
+            "http://localhost:3000/api/trips/history",
+            {
+              method: "GET",
+              headers: {
+                Authorization: `Bearer ${token}`,
+              },
+            }
+          );
+
+          const data = await response.json();
+
+          if (!response.ok) {
+            throw new Error(
+              data.message || "Unable to retrieve trips."
+            );
+          }
+
+          const savedTrips: Trip[] = data.trips.map(
+            (savedTrip: TripSummary) => {
+              const startDate = new Date(
+                savedTrip.started_at
+              );
+
+              const endDate = new Date(
+                savedTrip.ended_at ??
+                savedTrip.started_at
+              );
+
+              return {
+                id: Number(savedTrip.id),
+
+                startedAt: startDate.toISOString(),
+                endedAt: endDate.toISOString(),
+
+                date: startDate.toLocaleDateString(
+                  "en-US",
+                  {
+                    month: "short",
+                    day: "numeric",
+                    year: "numeric",
+                  }
+                ),
+
+                start: startDate.toLocaleTimeString(
+                  "en-US",
+                  {
+                    hour: "numeric",
+                    minute: "2-digit",
+                  }
+                ),
+
+                end: endDate.toLocaleTimeString(
+                  "en-US",
+                  {
+                    hour: "numeric",
+                    minute: "2-digit",
+                  }
+                ),
+
+                minutes: Math.max(
+                  0,
+                  Math.floor(
+                    (
+                      endDate.getTime() -
+                      startDate.getTime()
+                    ) / 60000
+                  )
+                ),
+
+                distance: savedTrip.distance_km ?? 0,
+savedDistance: savedTrip.distance_km ?? null,
+savedBraking: savedTrip.harsh_braking_count ?? null,
+savedAcceleration: savedTrip.rapid_acceleration_count ?? null,
+                score: savedTrip.driving_score ?? null,
+
+                speeding: 0,
+
+                braking:
+                  savedTrip.harsh_braking_count ?? 0,
+
+                acceleration:
+                  savedTrip.rapid_acceleration_count ?? 0,
+              };
+            }
+          );
+
+          if (
+            !disposed &&
+            version === requestVersion &&
+            auth.currentUser?.uid === user.uid
+          ) {
+            setTrips(savedTrips);
+
+            console.log(
+              "Saved trips loaded from PostgreSQL:",
+              savedTrips.length
+            );
+          }
+
+        } catch (error) {
+          console.error("Trip history error:", error);
+
+          if (!disposed && version === requestVersion) {
+            setHistoryError(
+              "Unable to load saved trip history."
+            );
+          }
+
+        } finally {
+          if (!disposed && version === requestVersion) {
+            setHistoryLoading(false);
+            setAuthLoading(false);
+          }
+        }
       }
+    );
 
-      setAuthLoading(false);
-    });
-
-    return unsubscribe;
+    return () => {
+      disposed = true;
+      unsubscribe();
+    };
   }, []);
 
 
@@ -282,6 +424,31 @@ const score = scoredTrips.length > 0
     )
   : null;
   const events = { speeding: trips.reduce((s, t) => s + t.speeding, 0), braking: trips.reduce((s, t) => s + t.braking, 0), acceleration: trips.reduce((s, t) => s + t.acceleration, 0) };
+  const sumAvailable = (
+  values: (number | null | undefined)[]
+): number | null => {
+  const available = values.filter(
+    (value): value is number =>
+      typeof value === 'number' &&
+      Number.isFinite(value)
+  );
+
+  return available.length > 0
+    ? available.reduce((sum, value) => sum + value, 0)
+    : null;
+};
+
+const recordedDistance = sumAvailable(
+  trips.map(t => t.savedDistance)
+);
+
+const recordedBraking = sumAvailable(
+  trips.map(t => t.savedBraking)
+);
+
+const recordedAcceleration = sumAvailable(
+  trips.map(t => t.savedAcceleration)
+);
   const displayTime = `${String(Math.floor(seconds / 3600)).padStart(2, '0')}:${String(Math.floor((seconds % 3600) / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;
 
   // Start collecting GPS data for a new trip.
@@ -447,7 +614,7 @@ const score = scoredTrips.length > 0
     }
   };
 
- 
+
   const endTrip = async () => {
     const user = auth.currentUser;
 
@@ -575,6 +742,9 @@ const score = scoredTrips.length > 0
         ),
 
         distance: savedTrip.distance_km ?? 0,
+savedDistance: savedTrip.distance_km ?? null,
+savedBraking: savedTrip.harsh_braking_count ?? null,
+savedAcceleration: savedTrip.rapid_acceleration_count ?? null,
         score: savedTrip.driving_score ?? null,
 
         speeding: 0,
@@ -745,8 +915,8 @@ const score = scoredTrips.length > 0
     active: ['Active Trip', 'Alex Rivera · Trip in progress'],
     history: ['Trip History', 'Alex Rivera · Completed trips'],
     details: ['Trip Details', 'Alex Rivera · Completed trip'],
-    analytics: ['Driving Analytics', 'Alex Rivera · Last 7 days'],
-    links: [
+    analytics: ['Driving Analytics', 'All completed trips'],
+  links: [
       'Account Linking',
       parent
         ? 'Parent account · Demo access'
@@ -1188,7 +1358,119 @@ const score = scoredTrips.length > 0
     {chosen.score !== null ? " / 100" : ""}
   </Text>
 </Text><View style={styles.track}><View style={[styles.fill, { width: `${chosen.score ?? 0}%` as `${number}%` }]} /></View></Box><View style={[styles.spaceBetween, { marginTop: 24 }]}><Heading>Driving events</Heading><Text style={styles.muted}>{chosen.speeding + chosen.braking + chosen.acceleration} total</Text></View><EventRow label="Speeding" count={chosen.speeding} /><EventRow label="Harsh braking" count={chosen.braking} /><EventRow label="Sudden acceleration" count={chosen.acceleration} /></Section>}
-      {page === 'analytics' && <Section><Box><Heading>Driving score</Heading><Text style={styles.bigScore}>{score ?? "N/A"}<Text style={styles.scoreSuffix}>{score !== null ? " / 100" : ""}</Text></Text><View style={styles.track}><View style={[styles.fill, { width: `${score ?? 0}%` as `${number}%` }]} /></View><Text style={styles.muted}>{trips.length} trips · {totalKm.toFixed(1)} km · Demo data</Text></Box><View style={[styles.spaceBetween, { marginTop: 25, marginBottom: 8 }]}><Heading>Driving events</Heading><Text style={styles.muted}>{events.speeding + events.braking + events.acceleration} total</Text></View><EventRow label="Speeding" sub="Speed-limit detection not enabled" count={events.speeding} /><EventRow label="Harsh braking" sub="Abrupt decreases in speed" count={events.braking} /><EventRow label="Sudden acceleration" sub="Rapid increases in speed" count={events.acceleration} /><View style={styles.note}><Text style={styles.noteTitle}>How your score is calculated</Text><Text style={styles.muted}>Driving scores are calculated using GPS speed changes, detected driving events and trip distance. Sufficient GPS data is required to calculate a score.</Text></View></Section>}
+
+{page === 'analytics' && (
+  <Section>
+    {historyLoading ? (
+      <ActivityIndicator size="large" color="#333333" />
+    ) : historyError ? (
+      <Text style={styles.muted}>
+        {historyError}
+      </Text>
+    ) : trips.length === 0 ? (
+      <Box>
+        <Heading>No completed trips</Heading>
+        <Text style={styles.muted}>
+          Complete a trip to view your driving analytics.
+        </Text>
+      </Box>
+    ) : (
+      <>
+        <Box>
+          <Heading>Average driving score</Heading>
+
+          <Text style={styles.bigScore}>
+            {score ?? 'N/A'}
+            <Text style={styles.scoreSuffix}>
+              {score !== null ? ' / 100' : ''}
+            </Text>
+          </Text>
+
+          {score !== null && (
+            <View style={styles.track}>
+              <View
+                style={[
+                  styles.fill,
+                  { width: `${score}%` as `${number}%` }
+                ]}
+              />
+            </View>
+          )}
+
+          <Text style={styles.muted}>
+            {trips.length} completed trips
+          </Text>
+
+          <Text style={styles.muted}>
+            {scoredTrips.length} trips with valid scores
+          </Text>
+
+          {score === null && (
+            <Text style={styles.muted}>
+              Insufficient driving data to calculate
+              an average score.
+            </Text>
+          )}
+        </Box>
+
+        <Box>
+          <Heading>Recorded distance</Heading>
+
+          <Text style={styles.bigScore}>
+           {recordedDistance !== null
+  ? `${recordedDistance.toFixed(1)} km`
+  : 'Unavailable'}
+          </Text>
+
+          <Text style={styles.muted}>
+            Total available distance from saved trips.
+            Missing measurements are excluded.
+          </Text>
+        </Box>
+
+        <Heading>Driving events</Heading>
+
+        <EventRow
+          label="Harsh braking"
+          sub="Recorded braking events"
+          count={recordedBraking}
+        />
+
+        <EventRow
+          label="Rapid acceleration"
+          sub="Recorded acceleration events"
+          count={recordedAcceleration}
+        />
+
+        <Box>
+          <Text style={styles.muted}>
+            Speeding and sharp-turn detection are
+            currently unavailable.
+          </Text>
+
+          <Text style={styles.muted}>
+            Event totals include recorded measurements
+            only. Missing sensor data does not indicate
+            safe driving.
+          </Text>
+        </Box>
+
+        <View style={styles.note}>
+          <Text style={styles.noteTitle}>
+            How your score is calculated
+          </Text>
+
+          <Text style={styles.muted}>
+            Driving scores are calculated using GPS
+            speed changes, detected driving events
+            and trip distance. Trips with insufficient
+            GPS data are excluded from the average.
+          </Text>
+        </View>
+      </>
+    )}
+  </Section>
+)}
             {/* Driving rewards and store discounts */}
             {page === 'rewards' && (
         <Section>
@@ -1213,7 +1495,34 @@ const score = scoredTrips.length > 0
   </View></SafeAreaView>;
 }
 function TripRow({ trip, open }: { trip: Trip; open: () => void }) { return <Pressable onPress={open} style={styles.tripRow}><View style={{ flex: 1 }}><Text style={styles.tripName}>{trip.date} · {trip.start}</Text><Text style={styles.muted}>{trip.minutes} min · {trip.distance.toFixed(1)} km</Text></View><Text style={styles.tripScore}>{trip.score ?? "N/A"}<Text style={styles.scoreSuffix}>{trip.score !== null ? " /100" : ""}</Text></Text><Text style={styles.chevron}>›</Text></Pressable>; }
-function EventRow({ label, count, sub }: { label: string; count: number; sub?: string }) { return <View style={styles.eventRow}><View><Text style={styles.tripName}>{label}</Text>{sub && <Text style={styles.muted}>{sub}</Text>}</View><Text style={styles.eventCount}>{count}</Text></View>; }
-const styles = StyleSheet.create({
+function EventRow({
+  label,
+  count,
+  sub,
+}: {
+  label: string;
+  count: number | null;
+  sub?: string;
+}) {
+  return (
+    <View style={styles.eventRow}>
+      <View>
+        <Text style={styles.tripName}>
+          {label}
+        </Text>
+
+        {sub && (
+          <Text style={styles.muted}>
+            {sub}
+          </Text>
+        )}
+      </View>
+
+      <Text style={styles.eventCount}>
+        {count ?? 'Unavailable'}
+      </Text>
+    </View>
+  );
+}const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: C.white }, appShell: { flex: 1, width: '100%', maxWidth: 470, alignSelf: 'center', backgroundColor: C.white, borderColor: '#DEDEDE', borderWidth: 1 }, header: { paddingHorizontal: 24, paddingTop: 29, paddingBottom: 24, borderBottomWidth: 1, borderBottomColor: C.line }, eyebrow: { fontSize: 11, letterSpacing: 1.1, color: C.gray, marginBottom: 10 }, title: { fontSize: 28, fontWeight: '700', color: C.black }, subtitle: { fontSize: 14, color: C.gray, marginTop: 5 }, section: { paddingHorizontal: 24, paddingTop: 24 }, sectionTitle: { fontSize: 19, fontWeight: '700', color: C.black, marginBottom: 12 }, description: { fontSize: 16, lineHeight: 25, color: C.gray, marginBottom: 28 }, card: { borderWidth: 1, borderColor: C.line, borderRadius: 4, padding: 18 }, label: { fontSize: 15, fontWeight: '500', color: C.black, marginBottom: 9 }, input: { borderWidth: 1, borderColor: C.line, borderRadius: 4, paddingHorizontal: 14, height: 49, fontSize: 15, color: C.black }, button: { backgroundColor: '#353535', borderRadius: 4, alignItems: 'center', justifyContent: 'center', minHeight: 50, padding: 8 }, buttonText: { color: C.white, fontWeight: '700', fontSize: 16 }, outlineButton: { borderWidth: 1, borderColor: '#353535', backgroundColor: C.white }, outlineButtonText: { color: C.black }, centered: { textAlign: 'center', fontSize: 14, marginTop: 20, marginBottom: 12, color: C.gray, lineHeight: 23 }, underlined: { textDecorationLine: 'underline', color: C.black, fontSize: 14 }, muted: { fontSize: 14, lineHeight: 22, color: C.gray }, note: { backgroundColor: C.light, padding: 17, marginTop: 24 }, noteTitle: { fontWeight: '700', fontSize: 16, color: C.black, marginBottom: 6 }, spaceBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }, bigScore: { fontSize: 42, fontWeight: '700', color: C.black, marginVertical: 14 }, scoreSuffix: { fontSize: 16, color: C.gray, fontWeight: '400' }, tripRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 17, borderBottomWidth: 1, borderColor: C.line, gap: 9 }, tripName: { fontSize: 15, color: C.black, marginBottom: 5 }, tripScore: { fontSize: 23, fontWeight: '700', color: C.black }, chevron: { fontSize: 25, color: C.gray }, tabs: { flexDirection: 'row', borderTopWidth: 1, borderColor: C.line, paddingHorizontal: 8, paddingVertical: 7, backgroundColor: C.white }, tab: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 6, borderRadius: 5 }, activeTab: { backgroundColor: '#E8E8E8' }, tabSymbol: { fontSize: 27, color: C.black }, tabLabel: { fontSize: 12, color: C.black }, timerBlock: { alignItems: 'center', paddingVertical: 48 }, timer: { fontSize: 49, fontWeight: '500', color: C.black, marginVertical: 12 }, rule: { borderBottomWidth: 1, borderColor: C.line, marginVertical: 15 }, summary: { backgroundColor: C.light, padding: 20, flexDirection: 'row', justifyContent: 'space-between', marginVertical: 22 }, summaryNumber: { fontSize: 26, fontWeight: '700', color: C.black }, selectRow: { borderWidth: 1, borderColor: C.line, padding: 15, flexDirection: 'row', justifyContent: 'space-between' }, back: { fontSize: 16, color: C.black, marginBottom: 24 }, mapPlaceholder: { backgroundColor: C.light, borderWidth: 1, borderColor: C.line, height: 170, alignItems: 'center', justifyContent: 'center', marginVertical: 14 }, track: { height: 10, backgroundColor: '#E4E4E4', marginVertical: 16 }, fill: { height: '100%', backgroundColor: '#666666' }, eventRow: { paddingVertical: 21, borderBottomWidth: 1, borderColor: C.line, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }, eventCount: { fontSize: 26, fontWeight: '700', color: C.black }, notice: { backgroundColor: '#FFF4DB', padding: 12, marginHorizontal: 24, marginTop: 12 }, choiceRow: { flexDirection: 'row', gap: 10 }, choice: { flex: 1, padding: 13, borderWidth: 1, borderColor: C.line, alignItems: 'center' }, choiceActive: { backgroundColor: '#E6E6E6', borderColor: C.black }
 });
