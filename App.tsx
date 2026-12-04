@@ -123,6 +123,8 @@ function TabBar({ page, navigate, parent }: { page: Page; navigate: (p: Page) =>
 }
 export default function App() {
   const [page, setPage] = useState<Page>('login');
+  const mainScrollRef =
+  useRef<React.ComponentRef<typeof ScrollView>>(null);
   const [completedTrip, setCompletedTrip] =
   useState<TripSummary | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
@@ -947,7 +949,12 @@ savedAcceleration: savedTrip.rapid_acceleration_count ?? null,
     );
   }
   return <SafeAreaView style={styles.safe}><StatusBar barStyle="dark-content" /><View style={styles.appShell}>
-    <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 26 }} keyboardShouldPersistTaps="handled">
+    <ScrollView
+  ref={mainScrollRef}
+  style={{ flex: 1 }}
+  contentContainerStyle={{ paddingBottom: 26 }}
+  keyboardShouldPersistTaps="handled"
+>
       <View style={styles.header}><Text style={styles.eyebrow}>SMARTPHONE-BASED DRIVER ANALYTICS SYSTEM</Text><Text style={styles.title}>{title}</Text><Text style={styles.subtitle}>{subtitle}</Text></View>
       {notice ? <Pressable onPress={() => setNotice('')} style={styles.notice}><Text style={styles.muted}>{notice}   ×</Text></Pressable> : null}
       {page === 'login' && <Section><Heading>Welcome back.</Heading><Text style={styles.description}>Log in to view your trips or the driving summaries shared with you.</Text><Field title="Email" value={email} onChange={setEmail} placeholder="you@example.com" /><Field title="Password" value={password} onChange={setPassword} placeholder="Enter your password" secure />
@@ -1147,10 +1154,21 @@ savedAcceleration: savedTrip.rapid_acceleration_count ?? null,
 
       {page === 'settings' && (
         <AccountSettings
-          onBack={() => setPage('profile')}
-          onEditProfile={() => setPage('profile')}
-          onLogout={logout}
-        />
+  onBack={() => setPage('profile')}
+  onEditProfile={() => setPage('profile')}
+  onLogout={logout}
+  onScrollToSection={() => {
+    mainScrollRef.current?.scrollToEnd({
+      animated: true,
+    });
+  }}
+  onScrollToTop={() => {
+    mainScrollRef.current?.scrollTo({
+      y: 0,
+      animated: true,
+    });
+  }}
+/>
       )}
 
       {page === 'active' && (
