@@ -1,5 +1,5 @@
 
-import React, { useState } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 
 import {
   View,
@@ -24,17 +24,34 @@ type Props = {
   onBack: () => void;
   onEditProfile: () => void;
   onLogout: () => void;
+  onScrollToSection: () => void;
+  onScrollToTop: () => void;
 };
 
 export default function AccountSettings({
   onBack,
   onEditProfile,
   onLogout,
+  onScrollToSection,
+  onScrollToTop,
 }: Props) {
   const [activeSection, setActiveSection] = useState<
     'none' | 'password' | 'faq' | 'support'
   >('none');
+  const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
 
+
+useEffect(() => {
+  const timer = setTimeout(() => {
+    if (activeSection !== 'none') {
+      onScrollToSection();
+    } else {
+      onScrollToTop();
+    }
+  }, 200);
+
+  return () => clearTimeout(timer);
+}, [activeSection]);
 const [currentPassword, setCurrentPassword] = useState('');
 const [newPassword, setNewPassword] = useState('');
 const [confirmPassword, setConfirmPassword] = useState('');
@@ -100,7 +117,11 @@ setPasswordSuccess('Your password has been updated successfully!');
 };
 
   return (
-    <ScrollView style={styles.container}>
+    <ScrollView
+  ref={scrollRef}
+  style={styles.container}
+  keyboardShouldPersistTaps="handled"
+>
       <Pressable onPress={onBack}>
         <Text style={styles.backText}>‹ Driver Profile</Text>
       </Pressable>
