@@ -7,11 +7,11 @@ import {
 } from 'firebase/auth';
 import { auth } from './firebaseConfig';
 
-import DriverProfile from './components/DriverProfile';
-import AccountSettings from './components/AccountSettings';
+import DriverProfile from './Components/DriverProfile';
+import AccountSettings from './Components/AccountSettings';
 import EndTripSummary, {
   type TripSummary,
-} from './components/EndTripSummary';
+} from './Components/EndTripSummary';
 
 import React, { useEffect, useState, useRef } from 'react';
 import type { LocationSubscription } from 'expo-location';
@@ -38,11 +38,8 @@ import type {
 } from './services/motionService';
 
 import { calculateDrivingScore } from './services/drivingScoreService';
+import DrivingRewards from './Components/DrivingRewards';
 
-// Lakshay's driving rewards component.
-import DrivingRewards from './components/DrivingRewards';
-
-// Available application screens.
 type Page =
   | 'login'
   | 'register'
@@ -58,25 +55,23 @@ type Page =
   | 'settings'
   | 'summary';
 
-  type Trip = {
-    id: number;
-      savedDistance?: number | null;
+type Trip = {
+  id: number;
+  savedDistance?: number | null;
   savedBraking?: number | null;
   savedAcceleration?: number | null;
-    // Original timestamps used for sorting and filtering.
-    startedAt?: string;
-    endedAt?: string;
-    // Formatted dates and times used for displaying information.
-    date: string;
-    start: string;
-    end: string;
-    minutes: number;
-    distance: number;
-    score: number | null;
-    speeding: number;
-    braking: number;
-    acceleration: number;
-  };
+  startedAt?: string;
+  endedAt?: string;
+  date: string;
+  start: string;
+  end: string;
+  minutes: number;
+  distance: number;
+  score: number | null;
+  speeding: number;
+  braking: number;
+  acceleration: number;
+};
 const DEMO_TRIPS: Trip[] = [
   { id: 1, date: 'Nov 2, 2026', start: '8:15 AM', end: '8:43 AM', minutes: 28, distance: 18.4, score: 88, speeding: 1, braking: 0, acceleration: 1 },
   { id: 2, date: 'Nov 1, 2026', start: '5:40 PM', end: '6:15 PM', minutes: 35, distance: 22.1, score: 82, speeding: 1, braking: 1, acceleration: 1 },
@@ -913,18 +908,16 @@ savedAcceleration: savedTrip.rapid_acceleration_count ?? null,
     summary: ['Trip Summary', 'Review your completed trip'],
     login: ['Login', 'Access your driver or parent account'],
     register: ['Driver Registration', 'Create your driver account'],
-    driver: ['Driver Dashboard', 'Alex Rivera · Driver account'],
-    active: ['Active Trip', 'Alex Rivera · Trip in progress'],
-    history: ['Trip History', 'Alex Rivera · Completed trips'],
-    details: ['Trip Details', 'Alex Rivera · Completed trip'],
-    analytics: ['Driving Analytics', 'All completed trips'],
-  links: [
+    driver: ['Driver Dashboard', 'Your driving overview'],
+    active: ['Active Trip', 'Track your current trip'],
+    history: ['Trip History', 'Completed trips'],
+    details: ['Trip Details', 'Review your driving activity'],
+    analytics: ['Driving Analytics', 'Review your driving performance'],
+    links: [
       'Account Linking',
-      parent
-        ? 'Parent account · Demo access'
-        : 'Alex Rivera · You control parent access'
+      parent ? 'Parent account · Demo access' : 'You control parent access',
     ],
-    parent: ['Parent Dashboard', 'Taylor Rivera · Parent account'],
+    parent: ['Parent Dashboard', 'View linked driver summaries'],
     rewards: ['Driving Rewards', 'Explore rewards for safe driving'],
     profile: ['Driver Profile', 'Manage your account information'],
     settings: ['Account Settings', 'Manage your account and get help'],
@@ -1126,6 +1119,7 @@ savedAcceleration: savedTrip.rapid_acceleration_count ?? null,
           Manage who can view your driving information in Links.
         </Text>
 
+
 <View style={{ marginTop: 16 }}>
   <Button
     text="View Driving Rewards"
@@ -1137,10 +1131,8 @@ savedAcceleration: savedTrip.rapid_acceleration_count ?? null,
           <View style={{ marginBottom: 12 }}>
             <Button text="My Profile" onPress={() => setPage('profile')} />
           </View>
-
           <Button text="Logout" outline onPress={logout} />
         </View>
-
       </Section>}
 
       {page === 'profile' && (
