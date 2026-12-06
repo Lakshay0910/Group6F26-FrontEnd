@@ -39,14 +39,27 @@ import type {
 
 import { calculateDrivingScore } from './services/drivingScoreService';
 import DrivingRewards from './Components/DrivingRewards';
+import Svg, { Circle } from 'react-native-svg';
 
-<<<<<<< HEAD
-// Lakshay's driving rewards component.
-import DrivingRewards from './Components/DrivingRewards';
+function scoreColor(value: number | null) {
+  return value === null ? '#9CA3AF' : value >= 90 ? '#15803D' : value >= 84 ? '#CA8A04' : '#DC2626';
+}
 
-// Available application screens.
-=======
->>>>>>> origin/lakshay-sprint3
+function ScoreRing({ value }: { value: number | null }) {
+  const circumference = 2 * Math.PI * 83;
+  const progress = value === null ? 0 : Math.max(0, Math.min(100, value));
+  return (
+    <View style={{ width: 200, height: 200, alignItems: 'center', justifyContent: 'center' }} accessibilityLabel={value === null ? 'No driving score available' : `Driving score ${value} out of 100`}>
+      <Svg width={200} height={200} viewBox="0 0 200 200" style={StyleSheet.absoluteFill}>
+        <Circle cx={100} cy={100} r={83} stroke="#E5E7EB" strokeWidth={12} fill="none" />
+        {progress > 0 && <Circle cx={100} cy={100} r={83} stroke={scoreColor(value)} strokeWidth={12} fill="none" strokeLinecap="round" strokeDasharray={[circumference, circumference]} strokeDashoffset={circumference * (1 - progress / 100)} rotation={-90} originX={100} originY={100} />}
+      </Svg>
+      <Text style={{ fontSize: 48, fontWeight: '700', color: scoreColor(value) }}>{value ?? 'N/A'}</Text>
+      <Text style={styles.muted}>{value === null ? 'No score yet' : 'out of 100'}</Text>
+    </View>
+  );
+}
+
 type Page =
   | 'login'
   | 'register'
@@ -143,6 +156,7 @@ export default function App() {
 const [historyLoading, setHistoryLoading] = useState(false);
 const [historyError, setHistoryError] = useState('');
   const [scoreCardWidth, setScoreCardWidth] = useState(300);
+  const [scorePage, setScorePage] = useState(0);
   const today = new Date();
 
 // Start of the current week (Monday)
@@ -913,7 +927,7 @@ savedAcceleration: savedTrip.rapid_acceleration_count ?? null,
   // Header title and subtitle for each application screen.
   const headerData: Record<Page, [string, string]> = {
     summary: ['Trip Summary', 'Review your completed trip'],
-    login: ['Login', 'Access your driver or parent account'],
+    login: ['DriveWise', 'Access your driver or parent account'],
     register: ['Driver Registration', 'Create your driver account'],
     driver: ['Driver Dashboard', 'Your driving overview'],
     active: ['Active Trip', 'Track your current trip'],
@@ -955,7 +969,7 @@ savedAcceleration: savedTrip.rapid_acceleration_count ?? null,
   contentContainerStyle={{ paddingBottom: 26 }}
   keyboardShouldPersistTaps="handled"
 >
-      <View style={styles.header}><Text style={styles.eyebrow}>SMARTPHONE-BASED DRIVER ANALYTICS SYSTEM</Text><Text style={styles.title}>{title}</Text><Text style={styles.subtitle}>{subtitle}</Text></View>
+      <View style={styles.header}>{(page === 'rewards' || page === 'details') && <Pressable accessibilityRole="button" accessibilityLabel={page === 'rewards' ? 'Back to dashboard' : 'Back to trip history'} onPress={() => setPage(page === 'rewards' ? 'driver' : 'history')} style={{ width: 52, height: 44, borderRadius: 24, backgroundColor: '#F1F5F9', borderWidth: 1, borderColor: '#CBD5E1', alignItems: 'center', justifyContent: 'center', marginBottom: 12 }}><Text style={{ fontSize: 26, color: '#1E293B' }}>‹</Text></Pressable>}<Text style={styles.eyebrow}>SMARTPHONE-BASED DRIVER ANALYTICS SYSTEM</Text><Text style={styles.title}>{title}</Text><Text style={styles.subtitle}>{subtitle}</Text></View>
       {notice ? <Pressable onPress={() => setNotice('')} style={styles.notice}><Text style={styles.muted}>{notice}   ×</Text></Pressable> : null}
       {page === 'login' && <Section><Heading>Welcome back.</Heading><Text style={styles.description}>Log in to view your trips or the driving summaries shared with you.</Text><Field title="Email" value={email} onChange={setEmail} placeholder="you@example.com" /><Field title="Password" value={password} onChange={setPassword} placeholder="Enter your password" secure />
         <View style={{ marginBottom: 16 }}><Text style={styles.label}>Demo account type</Text><View style={styles.choiceRow}><Pressable onPress={() => setParent(false)} style={[styles.choice, !parent && styles.choiceActive]}><Text>Driver</Text></Pressable><Pressable onPress={() => setParent(true)} style={[styles.choice, parent && styles.choiceActive]}><Text>Parent</Text></Pressable></View></View>
@@ -1034,6 +1048,7 @@ savedAcceleration: savedTrip.rapid_acceleration_count ?? null,
           <ScrollView
             horizontal
             pagingEnabled
+            onMomentumScrollEnd={event => setScorePage(Math.max(0, Math.min(2, Math.round(event.nativeEvent.contentOffset.x / scoreCardWidth))))}
             showsHorizontalScrollIndicator={false}
             style={{ marginTop: 12 }}
           >
@@ -1058,35 +1073,20 @@ savedAcceleration: savedTrip.rapid_acceleration_count ?? null,
                 key={index}
                 style={{
                   width: scoreCardWidth,
-                  padding: 20,
-                  marginRight: 0,
-                  borderWidth: 1,
-                  borderColor: '#CCCCCC',
-                  borderRadius: 12,
-                  backgroundColor: '#FFFFFF',
+                  paddingVertical: 12,
+                  alignItems: 'center',
                 }}
               >
+                <ScoreRing value={item.value} />
                 <Heading>{item.title}</Heading>
-
-                {item.value !== null ? (
-                  <Text style={styles.bigScore}>
-                    {item.value}
-                    <Text style={styles.scoreSuffix}>
-                      {' / 100'}
-                    </Text>
-                  </Text>
-                ) : (
-                  <Text style={styles.muted}>
-                    No driving score available
-                  </Text>
-                )}
-
-                <Text style={styles.muted}>
-                  {item.period}
-                </Text>
+                <Text style={styles.muted}>{item.period}</Text>
               </View>
             ))}
           </ScrollView>
+          <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 8, marginTop: 12 }}>
+            {[0, 1, 2].map(i => <View key={i} style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: i === scorePage ? '#2563EB' : '#D1D5DB' }} />)}
+          </View>
+          <Text style={[styles.muted, { textAlign: 'center', marginTop: 8 }]}>Swipe to view more scores</Text>
         </View>
 
         {/* Start actual GPS and motion tracking */}
@@ -1369,12 +1369,12 @@ savedAcceleration: savedTrip.rapid_acceleration_count ?? null,
     }}
   />
 )}
-{page === 'details' && <Section><Text onPress={() => setPage('history')} style={styles.back}>‹ Back to Trip History</Text><Heading>{chosen.date}</Heading><View style={[styles.spaceBetween, { marginVertical: 16 }]}><View><Text style={styles.muted}>Start time</Text><Text style={styles.label}>{chosen.start}</Text></View><View><Text style={styles.muted}>End time</Text><Text style={styles.label}>{chosen.end}</Text></View></View><View style={[styles.summary, styles.spaceBetween]}><Text><Text style={styles.noteTitle}>{chosen.minutes} min</Text> duration</Text><Text><Text style={styles.noteTitle}>{chosen.distance.toFixed(1)} km</Text> distance</Text></View><Heading>Recorded route</Heading><View style={styles.mapPlaceholder}><Text style={styles.muted}>Route visualization coming soon</Text><Text style={{ fontSize: 28, marginTop: 20 }}>○ ────── ●</Text><Text style={styles.muted}>Start{"        "}End</Text></View><Box><Heading>Trip driving score</Heading><Text style={styles.bigScore}>
+{page === 'details' && <Section><Heading>{chosen.date}</Heading><View style={[styles.spaceBetween, { marginVertical: 16 }]}><View><Text style={styles.muted}>Start time</Text><Text style={styles.label}>{chosen.start}</Text></View><View><Text style={styles.muted}>End time</Text><Text style={styles.label}>{chosen.end}</Text></View></View><View style={[styles.summary, styles.spaceBetween]}><Text><Text style={styles.noteTitle}>{chosen.minutes} min</Text> duration</Text><Text><Text style={styles.noteTitle}>{chosen.distance.toFixed(1)} km</Text> distance</Text></View><Heading>Recorded route</Heading><View style={styles.mapPlaceholder}><Text style={styles.muted}>Route visualization coming soon</Text><Text style={{ fontSize: 28, marginTop: 20 }}>○ ────── ●</Text><Text style={styles.muted}>Start{"        "}End</Text></View><Box><Heading>Trip driving score</Heading><Text style={[styles.bigScore, { color: scoreColor(chosen.score) }]}>
   {chosen.score ?? "N/A"}
   <Text style={styles.scoreSuffix}>
     {chosen.score !== null ? " / 100" : ""}
   </Text>
-</Text><View style={styles.track}><View style={[styles.fill, { width: `${chosen.score ?? 0}%` as `${number}%` }]} /></View></Box><View style={[styles.spaceBetween, { marginTop: 24 }]}><Heading>Driving events</Heading><Text style={styles.muted}>{chosen.speeding + chosen.braking + chosen.acceleration} total</Text></View><EventRow label="Speeding" count={chosen.speeding} /><EventRow label="Harsh braking" count={chosen.braking} /><EventRow label="Sudden acceleration" count={chosen.acceleration} /></Section>}
+</Text><View style={styles.track}><View style={[styles.fill, { backgroundColor: scoreColor(chosen.score), width: `${chosen.score ?? 0}%` as `${number}%` }]} /></View></Box><View style={[styles.spaceBetween, { marginTop: 24 }]}><Heading>Driving events</Heading><Text style={styles.muted}>{chosen.speeding + chosen.braking + chosen.acceleration} total</Text></View><EventRow label="Speeding" count={chosen.speeding} /><EventRow label="Harsh braking" count={chosen.braking} /><EventRow label="Sudden acceleration" count={chosen.acceleration} /></Section>}
 
 {page === 'analytics' && (
   <Section>
@@ -1396,7 +1396,7 @@ savedAcceleration: savedTrip.rapid_acceleration_count ?? null,
         <Box>
           <Heading>Average driving score</Heading>
 
-          <Text style={styles.bigScore}>
+          <Text style={[styles.bigScore, { color: scoreColor(score) }]}>
             {score ?? 'N/A'}
             <Text style={styles.scoreSuffix}>
               {score !== null ? ' / 100' : ''}
@@ -1408,7 +1408,7 @@ savedAcceleration: savedTrip.rapid_acceleration_count ?? null,
               <View
                 style={[
                   styles.fill,
-                  { width: `${score}%` as `${number}%` }
+                  { backgroundColor: scoreColor(score), width: `${score}%` as `${number}%` }
                 ]}
               />
             </View>
@@ -1491,13 +1491,6 @@ savedAcceleration: savedTrip.rapid_acceleration_count ?? null,
             {/* Driving rewards and store discounts */}
             {page === 'rewards' && (
         <Section>
-          <Text
-            style={[styles.back, { marginBottom: 16 }]}
-            onPress={() => setPage('driver')}
-          >
-            ‹ Back to Dashboard
-          </Text>
-
           <DrivingRewards drivingScore={monthlyScore} />
 
         </Section>
@@ -1511,7 +1504,7 @@ savedAcceleration: savedTrip.rapid_acceleration_count ?? null,
     {!isAuth && <TabBar page={page} navigate={p => { setNotice(''); setPage(p); }} parent={parent} />}
   </View></SafeAreaView>;
 }
-function TripRow({ trip, open }: { trip: Trip; open: () => void }) { return <Pressable onPress={open} style={styles.tripRow}><View style={{ flex: 1 }}><Text style={styles.tripName}>{trip.date} · {trip.start}</Text><Text style={styles.muted}>{trip.minutes} min · {trip.distance.toFixed(1)} km</Text></View><Text style={styles.tripScore}>{trip.score ?? "N/A"}<Text style={styles.scoreSuffix}>{trip.score !== null ? " /100" : ""}</Text></Text><Text style={styles.chevron}>›</Text></Pressable>; }
+function TripRow({ trip, open }: { trip: Trip; open: () => void }) { return <Pressable onPress={open} style={styles.tripRow}><View style={{ flex: 1 }}><Text style={styles.tripName}>{trip.date} · {trip.start}</Text><Text style={styles.muted}>{trip.minutes} min · {trip.distance.toFixed(1)} km</Text></View><Text style={[styles.tripScore, { color: scoreColor(trip.score) }]}>{trip.score ?? "N/A"}<Text style={styles.scoreSuffix}>{trip.score !== null ? " /100" : ""}</Text></Text><Text style={styles.chevron}>›</Text></Pressable>; }
 function EventRow({
   label,
   count,
