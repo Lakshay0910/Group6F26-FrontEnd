@@ -4,7 +4,6 @@ import { initializeAuth, getAuth } from 'firebase/auth';
 
 // @ts-expect-error React Native persistence export is missing from Firebase typings
 import { getReactNativePersistence } from 'firebase/auth';
-
 import ReactNativeAsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform } from 'react-native';
 
