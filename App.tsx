@@ -7,11 +7,11 @@ import {
 } from 'firebase/auth';
 import { auth } from './firebaseConfig';
 
-import DriverProfile from './components/DriverProfile';
-import AccountSettings from './components/AccountSettings';
+import DriverProfile from './Components/DriverProfile';
+import AccountSettings from './Components/AccountSettings';
 import EndTripSummary, {
   type TripSummary,
-} from './components/EndTripSummary';
+} from './Components/EndTripSummary';
 
 import React, { useEffect, useState, useRef } from 'react';
 import type { LocationSubscription } from 'expo-location';
@@ -40,7 +40,7 @@ import type {
 import { calculateDrivingScore } from './services/drivingScoreService';
 
 // Lakshay's driving rewards component.
-import DrivingRewards from './components/DrivingRewards';
+import DrivingRewards from './Components/DrivingRewards';
 
 // Available application screens.
 type Page =
