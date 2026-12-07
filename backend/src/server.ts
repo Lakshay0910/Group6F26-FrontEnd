@@ -57,8 +57,3 @@ app.get("/api/protected", verifyFirebaseToken, (req, res) => {
   app.listen(PORT, () => {
     console.log(`DriveWise server running on port ${PORT}`);
   });
-
-
-app.listen(PORT, () => {
-  console.log(`DriveWise server running on port ${PORT}`);
-});
