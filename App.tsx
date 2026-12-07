@@ -119,9 +119,9 @@ function TabBar({ page, navigate, parent }: { page: Page; navigate: (p: Page) =>
 export default function App() {
   const [page, setPage] = useState<Page>('login');
   const mainScrollRef =
-  useRef<React.ComponentRef<typeof ScrollView>>(null);
+    useRef<React.ComponentRef<typeof ScrollView>>(null);
   const [completedTrip, setCompletedTrip] =
-  useState<TripSummary | null>(null);
+    useState<TripSummary | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [parent, setParent] = useState(false);
@@ -133,64 +133,64 @@ export default function App() {
   const [pending, setPending] = useState(true);
   const [approved, setApproved] = useState(true);
   const [trips, setTrips] = useState<Trip[]>([]);
-const [historyLoading, setHistoryLoading] = useState(false);
-const [historyError, setHistoryError] = useState('');
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const [historyError, setHistoryError] = useState('');
   const [scoreCardWidth, setScoreCardWidth] = useState(300);
   const today = new Date();
 
-// Start of the current week (Monday)
-const weekStart = new Date(
-  today.getFullYear(),
-  today.getMonth(),
-  today.getDate() - ((today.getDay() + 6) % 7)
-);
+  // Start of the current week (Monday)
+  const weekStart = new Date(
+    today.getFullYear(),
+    today.getMonth(),
+    today.getDate() - ((today.getDay() + 6) % 7)
+  );
 
-// Start of the current month
-const monthStart = new Date(
-  today.getFullYear(),
-  today.getMonth(),
-  1
-);
+  // Start of the current month
+  const monthStart = new Date(
+    today.getFullYear(),
+    today.getMonth(),
+    1
+  );
 
-// Convert the trip's date into a Date object
-// Prepare completed trips for history and dashboard calculations.
-const completedTrips = trips
-  .map(trip => ({
-    ...trip,
+  // Convert the trip's date into a Date object
+  // Prepare completed trips for history and dashboard calculations.
+  const completedTrips = trips
+    .map(trip => ({
+      ...trip,
 
-    // Use the original backend timestamp when available.
-    // Fall back to the formatted date for older demo trips.
-    tripDate: new Date(trip.startedAt ?? trip.date),
-  }))
+      // Use the original backend timestamp when available.
+      // Fall back to the formatted date for older demo trips.
+      tripDate: new Date(trip.startedAt ?? trip.date),
+    }))
 
-  // Exclude trips with invalid timestamps.
-  .filter(trip => !isNaN(trip.tripDate.getTime()))
+    // Exclude trips with invalid timestamps.
+    .filter(trip => !isNaN(trip.tripDate.getTime()))
 
-  // Sort trips from newest to oldest.
-  .sort((a, b) => {
-    return b.tripDate.getTime() - a.tripDate.getTime();
-  });
-
-
+    // Sort trips from newest to oldest.
+    .sort((a, b) => {
+      return b.tripDate.getTime() - a.tripDate.getTime();
+    });
 
 
 
 
-const recentScore = completedTrips.length > 0
-  ? completedTrips[0].score
-  : null;
 
-const weeklyScore = calculateAverage(
-  completedTrips.filter(
-    trip => trip.tripDate >= weekStart && trip.tripDate <= today
-  )
-);
 
-const monthlyScore = calculateAverage(
-  completedTrips.filter(
-    trip => trip.tripDate >= monthStart && trip.tripDate <= today
-  )
-);
+  const recentScore = completedTrips.length > 0
+    ? completedTrips[0].score
+    : null;
+
+  const weeklyScore = calculateAverage(
+    completedTrips.filter(
+      trip => trip.tripDate >= weekStart && trip.tripDate <= today
+    )
+  );
+
+  const monthlyScore = calculateAverage(
+    completedTrips.filter(
+      trip => trip.tripDate >= monthStart && trip.tripDate <= today
+    )
+  );
   const [chosen, setChosen] = useState<Trip>(DEMO_TRIPS[0]);
   const [seconds, setSeconds] = useState(0);
   const [started, setStarted] = useState(false);
@@ -345,9 +345,9 @@ const monthlyScore = calculateAverage(
                 ),
 
                 distance: savedTrip.distance_km ?? 0,
-savedDistance: savedTrip.distance_km ?? null,
-savedBraking: savedTrip.harsh_braking_count ?? null,
-savedAcceleration: savedTrip.rapid_acceleration_count ?? null,
+                savedDistance: savedTrip.distance_km ?? null,
+                savedBraking: savedTrip.harsh_braking_count ?? null,
+                savedAcceleration: savedTrip.rapid_acceleration_count ?? null,
                 score: savedTrip.driving_score ?? null,
 
                 speeding: 0,
@@ -406,46 +406,46 @@ savedAcceleration: savedTrip.rapid_acceleration_count ?? null,
   }, [started]);
   const totalKm = trips.reduce((sum, t) => sum + t.distance, 0);
   // Only include trips that have enough data to receive a score.
-const scoredTrips = trips.filter(
-  (trip): trip is Trip & { score: number } =>
-    trip.score !== null
-);
+  const scoredTrips = trips.filter(
+    (trip): trip is Trip & { score: number } =>
+      trip.score !== null
+  );
 
-// Calculate the average of valid driving scores.
-const score = scoredTrips.length > 0
-  ? Math.round(
+  // Calculate the average of valid driving scores.
+  const score = scoredTrips.length > 0
+    ? Math.round(
       scoredTrips.reduce(
         (sum, trip) => sum + trip.score,
         0
       ) / scoredTrips.length
     )
-  : null;
+    : null;
   const events = { speeding: trips.reduce((s, t) => s + t.speeding, 0), braking: trips.reduce((s, t) => s + t.braking, 0), acceleration: trips.reduce((s, t) => s + t.acceleration, 0) };
   const sumAvailable = (
-  values: (number | null | undefined)[]
-): number | null => {
-  const available = values.filter(
-    (value): value is number =>
-      typeof value === 'number' &&
-      Number.isFinite(value)
+    values: (number | null | undefined)[]
+  ): number | null => {
+    const available = values.filter(
+      (value): value is number =>
+        typeof value === 'number' &&
+        Number.isFinite(value)
+    );
+
+    return available.length > 0
+      ? available.reduce((sum, value) => sum + value, 0)
+      : null;
+  };
+
+  const recordedDistance = sumAvailable(
+    trips.map(t => t.savedDistance)
   );
 
-  return available.length > 0
-    ? available.reduce((sum, value) => sum + value, 0)
-    : null;
-};
+  const recordedBraking = sumAvailable(
+    trips.map(t => t.savedBraking)
+  );
 
-const recordedDistance = sumAvailable(
-  trips.map(t => t.savedDistance)
-);
-
-const recordedBraking = sumAvailable(
-  trips.map(t => t.savedBraking)
-);
-
-const recordedAcceleration = sumAvailable(
-  trips.map(t => t.savedAcceleration)
-);
+  const recordedAcceleration = sumAvailable(
+    trips.map(t => t.savedAcceleration)
+  );
   const displayTime = `${String(Math.floor(seconds / 3600)).padStart(2, '0')}:${String(Math.floor((seconds % 3600) / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;
 
   // Start collecting GPS data for a new trip.
@@ -650,9 +650,9 @@ const recordedAcceleration = sumAvailable(
 
         max_speed_kmh:
           finalStats.route.length > 0 &&
-          Number.isFinite(finalStats.maxSpeedKmh) &&
-          finalStats.maxSpeedKmh >= 0 &&
-          finalStats.maxSpeedKmh <= 200
+            Number.isFinite(finalStats.maxSpeedKmh) &&
+            finalStats.maxSpeedKmh >= 0 &&
+            finalStats.maxSpeedKmh <= 200
             ? finalStats.maxSpeedKmh
             : null,
 
@@ -687,7 +687,10 @@ const recordedAcceleration = sumAvailable(
             Authorization: `Bearer ${token}`,
             "Content-Type": "application/json",
           },
-          body: JSON.stringify(statistics),
+          body: JSON.stringify({
+            ...statistics,
+            route: finalStats.route,
+          }),
         }
       );
 
@@ -707,6 +710,11 @@ const recordedAcceleration = sumAvailable(
 
       // Retrieve the saved trip from the backend.
       const savedTrip = data.trip;
+      // Confirm how many GPS coordinates were saved.
+      console.log(
+        "GPS coordinates saved:",
+        data.saved_route_points
+      );
 
       const date = new Date(savedTrip.started_at);
       const endDate = new Date(savedTrip.ended_at);
@@ -739,9 +747,9 @@ const recordedAcceleration = sumAvailable(
         ),
 
         distance: savedTrip.distance_km ?? 0,
-savedDistance: savedTrip.distance_km ?? null,
-savedBraking: savedTrip.harsh_braking_count ?? null,
-savedAcceleration: savedTrip.rapid_acceleration_count ?? null,
+        savedDistance: savedTrip.distance_km ?? null,
+        savedBraking: savedTrip.harsh_braking_count ?? null,
+        savedAcceleration: savedTrip.rapid_acceleration_count ?? null,
         score: savedTrip.driving_score ?? null,
 
         speeding: 0,
@@ -943,17 +951,17 @@ savedAcceleration: savedTrip.rapid_acceleration_count ?? null,
   }
   return <SafeAreaView style={styles.safe}><StatusBar barStyle="dark-content" /><View style={styles.appShell}>
     <ScrollView
-  ref={mainScrollRef}
-  style={{ flex: 1 }}
-  contentContainerStyle={{ paddingBottom: 26 }}
-  keyboardShouldPersistTaps="handled"
->
+      ref={mainScrollRef}
+      style={{ flex: 1 }}
+      contentContainerStyle={{ paddingBottom: 26 }}
+      keyboardShouldPersistTaps="handled"
+    >
       <View style={styles.header}><Text style={styles.eyebrow}>SMARTPHONE-BASED DRIVER ANALYTICS SYSTEM</Text><Text style={styles.title}>{title}</Text><Text style={styles.subtitle}>{subtitle}</Text></View>
       {notice ? <Pressable onPress={() => setNotice('')} style={styles.notice}><Text style={styles.muted}>{notice}   ×</Text></Pressable> : null}
       {page === 'login' && <Section><Heading>Welcome back.</Heading><Text style={styles.description}>Log in to view your trips or the driving summaries shared with you.</Text><Field title="Email" value={email} onChange={setEmail} placeholder="you@example.com" /><Field title="Password" value={password} onChange={setPassword} placeholder="Enter your password" secure />
         <View style={{ marginBottom: 16 }}><Text style={styles.label}>Demo account type</Text><View style={styles.choiceRow}><Pressable onPress={() => setParent(false)} style={[styles.choice, !parent && styles.choiceActive]}><Text>Driver</Text></Pressable><Pressable onPress={() => setParent(true)} style={[styles.choice, parent && styles.choiceActive]}><Text>Parent</Text></Pressable></View></View>
         <Button text="Login" onPress={signIn} /><Pressable onPress={() => { setNotice(''); setPage('register'); }}><Text style={styles.centered}>New driver?  <Text style={styles.underlined}>Create an account</Text></Text></Pressable><View style={styles.note}><Text style={styles.noteTitle}>For parents</Text><Text style={styles.muted}>A driver’s approval will be required to access driving information in the planned full system.</Text></View></Section>}
-        {page === 'register' && (
+      {page === 'register' && (
         <Section>
           <Heading>Understand your driving.</Heading>
 
@@ -1120,12 +1128,12 @@ savedAcceleration: savedTrip.rapid_acceleration_count ?? null,
         </Text>
 
 
-<View style={{ marginTop: 16 }}>
-  <Button
-    text="View Driving Rewards"
-    onPress={() => setPage('rewards')}
-  />
-</View>
+        <View style={{ marginTop: 16 }}>
+          <Button
+            text="View Driving Rewards"
+            onPress={() => setPage('rewards')}
+          />
+        </View>
 
         <View style={{ marginTop: 20 }}>
           <View style={{ marginBottom: 12 }}>
@@ -1146,21 +1154,21 @@ savedAcceleration: savedTrip.rapid_acceleration_count ?? null,
 
       {page === 'settings' && (
         <AccountSettings
-  onBack={() => setPage('profile')}
-  onEditProfile={() => setPage('profile')}
-  onLogout={logout}
-  onScrollToSection={() => {
-    mainScrollRef.current?.scrollToEnd({
-      animated: true,
-    });
-  }}
-  onScrollToTop={() => {
-    mainScrollRef.current?.scrollTo({
-      y: 0,
-      animated: true,
-    });
-  }}
-/>
+          onBack={() => setPage('profile')}
+          onEditProfile={() => setPage('profile')}
+          onLogout={logout}
+          onScrollToSection={() => {
+            mainScrollRef.current?.scrollToEnd({
+              animated: true,
+            });
+          }}
+          onScrollToTop={() => {
+            mainScrollRef.current?.scrollTo({
+              y: 0,
+              animated: true,
+            });
+          }}
+        />
       )}
 
       {page === 'active' && (
@@ -1277,7 +1285,7 @@ savedAcceleration: savedTrip.rapid_acceleration_count ?? null,
 
         </Section>
       )}
-            {page === 'history' && (
+      {page === 'history' && (
         <Section>
 
           {/* Toggle between recent trips and all trips */}
@@ -1353,136 +1361,136 @@ savedAcceleration: savedTrip.rapid_acceleration_count ?? null,
         </Section>
       )}
       {page === 'summary' && completedTrip && (
-  <EndTripSummary
-    trip={completedTrip}
-    onDashboard={() => {
-      setCompletedTrip(null);
-      setNotice('');
-      setPage('driver');
-    }}
-  />
-)}
-{page === 'details' && <Section><Text onPress={() => setPage('history')} style={styles.back}>‹ Back to Trip History</Text><Heading>{chosen.date}</Heading><View style={[styles.spaceBetween, { marginVertical: 16 }]}><View><Text style={styles.muted}>Start time</Text><Text style={styles.label}>{chosen.start}</Text></View><View><Text style={styles.muted}>End time</Text><Text style={styles.label}>{chosen.end}</Text></View></View><View style={[styles.summary, styles.spaceBetween]}><Text><Text style={styles.noteTitle}>{chosen.minutes} min</Text> duration</Text><Text><Text style={styles.noteTitle}>{chosen.distance.toFixed(1)} km</Text> distance</Text></View><Heading>Recorded route</Heading><View style={styles.mapPlaceholder}><Text style={styles.muted}>Route visualization coming soon</Text><Text style={{ fontSize: 28, marginTop: 20 }}>○ ────── ●</Text><Text style={styles.muted}>Start{"        "}End</Text></View><Box><Heading>Trip driving score</Heading><Text style={styles.bigScore}>
-  {chosen.score ?? "N/A"}
-  <Text style={styles.scoreSuffix}>
-    {chosen.score !== null ? " / 100" : ""}
-  </Text>
-</Text><View style={styles.track}><View style={[styles.fill, { width: `${chosen.score ?? 0}%` as `${number}%` }]} /></View></Box><View style={[styles.spaceBetween, { marginTop: 24 }]}><Heading>Driving events</Heading><Text style={styles.muted}>{chosen.speeding + chosen.braking + chosen.acceleration} total</Text></View><EventRow label="Speeding" count={chosen.speeding} /><EventRow label="Harsh braking" count={chosen.braking} /><EventRow label="Sudden acceleration" count={chosen.acceleration} /></Section>}
-
-{page === 'analytics' && (
-  <Section>
-    {historyLoading ? (
-      <ActivityIndicator size="large" color="#333333" />
-    ) : historyError ? (
-      <Text style={styles.muted}>
-        {historyError}
-      </Text>
-    ) : trips.length === 0 ? (
-      <Box>
-        <Heading>No completed trips</Heading>
-        <Text style={styles.muted}>
-          Complete a trip to view your driving analytics.
+        <EndTripSummary
+          trip={completedTrip}
+          onDashboard={() => {
+            setCompletedTrip(null);
+            setNotice('');
+            setPage('driver');
+          }}
+        />
+      )}
+      {page === 'details' && <Section><Text onPress={() => setPage('history')} style={styles.back}>‹ Back to Trip History</Text><Heading>{chosen.date}</Heading><View style={[styles.spaceBetween, { marginVertical: 16 }]}><View><Text style={styles.muted}>Start time</Text><Text style={styles.label}>{chosen.start}</Text></View><View><Text style={styles.muted}>End time</Text><Text style={styles.label}>{chosen.end}</Text></View></View><View style={[styles.summary, styles.spaceBetween]}><Text><Text style={styles.noteTitle}>{chosen.minutes} min</Text> duration</Text><Text><Text style={styles.noteTitle}>{chosen.distance.toFixed(1)} km</Text> distance</Text></View><Heading>Recorded route</Heading><View style={styles.mapPlaceholder}><Text style={styles.muted}>Route visualization coming soon</Text><Text style={{ fontSize: 28, marginTop: 20 }}>○ ────── ●</Text><Text style={styles.muted}>Start{"        "}End</Text></View><Box><Heading>Trip driving score</Heading><Text style={styles.bigScore}>
+        {chosen.score ?? "N/A"}
+        <Text style={styles.scoreSuffix}>
+          {chosen.score !== null ? " / 100" : ""}
         </Text>
-      </Box>
-    ) : (
-      <>
-        <Box>
-          <Heading>Average driving score</Heading>
+      </Text><View style={styles.track}><View style={[styles.fill, { width: `${chosen.score ?? 0}%` as `${number}%` }]} /></View></Box><View style={[styles.spaceBetween, { marginTop: 24 }]}><Heading>Driving events</Heading><Text style={styles.muted}>{chosen.speeding + chosen.braking + chosen.acceleration} total</Text></View><EventRow label="Speeding" count={chosen.speeding} /><EventRow label="Harsh braking" count={chosen.braking} /><EventRow label="Sudden acceleration" count={chosen.acceleration} /></Section>}
 
-          <Text style={styles.bigScore}>
-            {score ?? 'N/A'}
-            <Text style={styles.scoreSuffix}>
-              {score !== null ? ' / 100' : ''}
-            </Text>
-          </Text>
-
-          {score !== null && (
-            <View style={styles.track}>
-              <View
-                style={[
-                  styles.fill,
-                  { width: `${score}%` as `${number}%` }
-                ]}
-              />
-            </View>
-          )}
-
-          <Text style={styles.muted}>
-            {trips.length} completed trips
-          </Text>
-
-          <Text style={styles.muted}>
-            {scoredTrips.length} trips with valid scores
-          </Text>
-
-          {score === null && (
+      {page === 'analytics' && (
+        <Section>
+          {historyLoading ? (
+            <ActivityIndicator size="large" color="#333333" />
+          ) : historyError ? (
             <Text style={styles.muted}>
-              Insufficient driving data to calculate
-              an average score.
+              {historyError}
             </Text>
+          ) : trips.length === 0 ? (
+            <Box>
+              <Heading>No completed trips</Heading>
+              <Text style={styles.muted}>
+                Complete a trip to view your driving analytics.
+              </Text>
+            </Box>
+          ) : (
+            <>
+              <Box>
+                <Heading>Average driving score</Heading>
+
+                <Text style={styles.bigScore}>
+                  {score ?? 'N/A'}
+                  <Text style={styles.scoreSuffix}>
+                    {score !== null ? ' / 100' : ''}
+                  </Text>
+                </Text>
+
+                {score !== null && (
+                  <View style={styles.track}>
+                    <View
+                      style={[
+                        styles.fill,
+                        { width: `${score}%` as `${number}%` }
+                      ]}
+                    />
+                  </View>
+                )}
+
+                <Text style={styles.muted}>
+                  {trips.length} completed trips
+                </Text>
+
+                <Text style={styles.muted}>
+                  {scoredTrips.length} trips with valid scores
+                </Text>
+
+                {score === null && (
+                  <Text style={styles.muted}>
+                    Insufficient driving data to calculate
+                    an average score.
+                  </Text>
+                )}
+              </Box>
+
+              <Box>
+                <Heading>Recorded distance</Heading>
+
+                <Text style={styles.bigScore}>
+                  {recordedDistance !== null
+                    ? `${recordedDistance.toFixed(1)} km`
+                    : 'Unavailable'}
+                </Text>
+
+                <Text style={styles.muted}>
+                  Total available distance from saved trips.
+                  Missing measurements are excluded.
+                </Text>
+              </Box>
+
+              <Heading>Driving events</Heading>
+
+              <EventRow
+                label="Harsh braking"
+                sub="Recorded braking events"
+                count={recordedBraking}
+              />
+
+              <EventRow
+                label="Rapid acceleration"
+                sub="Recorded acceleration events"
+                count={recordedAcceleration}
+              />
+
+              <Box>
+                <Text style={styles.muted}>
+                  Speeding and sharp-turn detection are
+                  currently unavailable.
+                </Text>
+
+                <Text style={styles.muted}>
+                  Event totals include recorded measurements
+                  only. Missing sensor data does not indicate
+                  safe driving.
+                </Text>
+              </Box>
+
+              <View style={styles.note}>
+                <Text style={styles.noteTitle}>
+                  How your score is calculated
+                </Text>
+
+                <Text style={styles.muted}>
+                  Driving scores are calculated using GPS
+                  speed changes, detected driving events
+                  and trip distance. Trips with insufficient
+                  GPS data are excluded from the average.
+                </Text>
+              </View>
+            </>
           )}
-        </Box>
-
-        <Box>
-          <Heading>Recorded distance</Heading>
-
-          <Text style={styles.bigScore}>
-           {recordedDistance !== null
-  ? `${recordedDistance.toFixed(1)} km`
-  : 'Unavailable'}
-          </Text>
-
-          <Text style={styles.muted}>
-            Total available distance from saved trips.
-            Missing measurements are excluded.
-          </Text>
-        </Box>
-
-        <Heading>Driving events</Heading>
-
-        <EventRow
-          label="Harsh braking"
-          sub="Recorded braking events"
-          count={recordedBraking}
-        />
-
-        <EventRow
-          label="Rapid acceleration"
-          sub="Recorded acceleration events"
-          count={recordedAcceleration}
-        />
-
-        <Box>
-          <Text style={styles.muted}>
-            Speeding and sharp-turn detection are
-            currently unavailable.
-          </Text>
-
-          <Text style={styles.muted}>
-            Event totals include recorded measurements
-            only. Missing sensor data does not indicate
-            safe driving.
-          </Text>
-        </Box>
-
-        <View style={styles.note}>
-          <Text style={styles.noteTitle}>
-            How your score is calculated
-          </Text>
-
-          <Text style={styles.muted}>
-            Driving scores are calculated using GPS
-            speed changes, detected driving events
-            and trip distance. Trips with insufficient
-            GPS data are excluded from the average.
-          </Text>
-        </View>
-      </>
-    )}
-  </Section>
-)}
-            {/* Driving rewards and store discounts */}
-            {page === 'rewards' && (
+        </Section>
+      )}
+      {/* Driving rewards and store discounts */}
+      {page === 'rewards' && (
         <Section>
           <Text
             style={[styles.back, { marginBottom: 16 }]}
@@ -1533,6 +1541,6 @@ function EventRow({
       </Text>
     </View>
   );
-}const styles = StyleSheet.create({
+} const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: C.white }, appShell: { flex: 1, width: '100%', maxWidth: 470, alignSelf: 'center', backgroundColor: C.white, borderColor: '#DEDEDE', borderWidth: 1 }, header: { paddingHorizontal: 24, paddingTop: 29, paddingBottom: 24, borderBottomWidth: 1, borderBottomColor: C.line }, eyebrow: { fontSize: 11, letterSpacing: 1.1, color: C.gray, marginBottom: 10 }, title: { fontSize: 28, fontWeight: '700', color: C.black }, subtitle: { fontSize: 14, color: C.gray, marginTop: 5 }, section: { paddingHorizontal: 24, paddingTop: 24 }, sectionTitle: { fontSize: 19, fontWeight: '700', color: C.black, marginBottom: 12 }, description: { fontSize: 16, lineHeight: 25, color: C.gray, marginBottom: 28 }, card: { borderWidth: 1, borderColor: C.line, borderRadius: 4, padding: 18 }, label: { fontSize: 15, fontWeight: '500', color: C.black, marginBottom: 9 }, input: { borderWidth: 1, borderColor: C.line, borderRadius: 4, paddingHorizontal: 14, height: 49, fontSize: 15, color: C.black }, button: { backgroundColor: '#353535', borderRadius: 4, alignItems: 'center', justifyContent: 'center', minHeight: 50, padding: 8 }, buttonText: { color: C.white, fontWeight: '700', fontSize: 16 }, outlineButton: { borderWidth: 1, borderColor: '#353535', backgroundColor: C.white }, outlineButtonText: { color: C.black }, centered: { textAlign: 'center', fontSize: 14, marginTop: 20, marginBottom: 12, color: C.gray, lineHeight: 23 }, underlined: { textDecorationLine: 'underline', color: C.black, fontSize: 14 }, muted: { fontSize: 14, lineHeight: 22, color: C.gray }, note: { backgroundColor: C.light, padding: 17, marginTop: 24 }, noteTitle: { fontWeight: '700', fontSize: 16, color: C.black, marginBottom: 6 }, spaceBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }, bigScore: { fontSize: 42, fontWeight: '700', color: C.black, marginVertical: 14 }, scoreSuffix: { fontSize: 16, color: C.gray, fontWeight: '400' }, tripRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 17, borderBottomWidth: 1, borderColor: C.line, gap: 9 }, tripName: { fontSize: 15, color: C.black, marginBottom: 5 }, tripScore: { fontSize: 23, fontWeight: '700', color: C.black }, chevron: { fontSize: 25, color: C.gray }, tabs: { flexDirection: 'row', borderTopWidth: 1, borderColor: C.line, paddingHorizontal: 8, paddingVertical: 7, backgroundColor: C.white }, tab: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 6, borderRadius: 5 }, activeTab: { backgroundColor: '#E8E8E8' }, tabSymbol: { fontSize: 27, color: C.black }, tabLabel: { fontSize: 12, color: C.black }, timerBlock: { alignItems: 'center', paddingVertical: 48 }, timer: { fontSize: 49, fontWeight: '500', color: C.black, marginVertical: 12 }, rule: { borderBottomWidth: 1, borderColor: C.line, marginVertical: 15 }, summary: { backgroundColor: C.light, padding: 20, flexDirection: 'row', justifyContent: 'space-between', marginVertical: 22 }, summaryNumber: { fontSize: 26, fontWeight: '700', color: C.black }, selectRow: { borderWidth: 1, borderColor: C.line, padding: 15, flexDirection: 'row', justifyContent: 'space-between' }, back: { fontSize: 16, color: C.black, marginBottom: 24 }, mapPlaceholder: { backgroundColor: C.light, borderWidth: 1, borderColor: C.line, height: 170, alignItems: 'center', justifyContent: 'center', marginVertical: 14 }, track: { height: 10, backgroundColor: '#E4E4E4', marginVertical: 16 }, fill: { height: '100%', backgroundColor: '#666666' }, eventRow: { paddingVertical: 21, borderBottomWidth: 1, borderColor: C.line, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }, eventCount: { fontSize: 26, fontWeight: '700', color: C.black }, notice: { backgroundColor: '#FFF4DB', padding: 12, marginHorizontal: 24, marginTop: 12 }, choiceRow: { flexDirection: 'row', gap: 10 }, choice: { flex: 1, padding: 13, borderWidth: 1, borderColor: C.line, alignItems: 'center' }, choiceActive: { backgroundColor: '#E6E6E6', borderColor: C.black }
 });
