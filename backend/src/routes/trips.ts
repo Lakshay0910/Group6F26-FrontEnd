@@ -401,4 +401,80 @@ router.get("/history", verifyFirebaseToken, async (req, res) => {
   }
 });
 
+// Retrieve the saved GPS route for a completed trip.
+router.get("/:tripId/route", verifyFirebaseToken, async (req, res) => {
+  const firebaseUid = (req as AuthenticatedRequest).firebaseUid;
+  const tripId = req.params.tripId;
+
+  // Ensure the user is authenticated.
+  if (!firebaseUid) {
+    res.status(401).json({
+      message: "User is not authenticated"
+    });
+    return;
+  }
+
+  // Validate the requested trip ID.
+  if (
+    typeof tripId !== "string" ||
+    !/^[1-9]\d*$/.test(tripId) ||
+    !Number.isSafeInteger(Number(tripId))
+  ) {
+    res.status(400).json({
+      message: "Invalid trip ID"
+    });
+    return;
+  }
+
+  try {
+    // Verify that the trip belongs to the authenticated driver.
+    const tripResult = await pool.query(
+      `SELECT t.id
+       FROM public.trips t
+       INNER JOIN public.users u
+         ON t.driver_id = u.id
+       WHERE t.id = $1
+         AND u.firebase_uid = $2
+         AND t.status = 'completed'`,
+      [tripId, firebaseUid]
+    );
+
+    if (tripResult.rows.length === 0) {
+      res.status(404).json({
+        message: "Trip not found"
+      });
+      return;
+    }
+
+    // Retrieve GPS coordinates in chronological order.
+    const routeResult = await pool.query(
+      `SELECT
+         latitude,
+         longitude,
+         speed_kmh,
+         accuracy_m,
+         recorded_at
+       FROM public.trip_locations
+       WHERE trip_id = $1
+       ORDER BY recorded_at ASC, id ASC`,
+      [tripId]
+    );
+
+    // Return the saved driving route.
+    res.status(200).json({
+      message: "Trip route retrieved successfully",
+      trip_id: tripId,
+      total_points: routeResult.rows.length,
+      route: routeResult.rows
+    });
+
+  } catch (error) {
+    console.error("Trip Route error:", error);
+
+    res.status(500).json({
+      message: "Failed to retrieve trip route"
+    });
+  }
+});
+
 export default router;

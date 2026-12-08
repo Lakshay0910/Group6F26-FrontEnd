@@ -32,6 +32,11 @@ import {
   stopMotionTracking,
 } from './services/motionService';
 
+import {
+  getTripRoute,
+  type SavedRoutePoint,
+} from './services/tripRouteService';
+
 import type {
   MotionStats,
   MotionSubscription,
@@ -39,6 +44,7 @@ import type {
 
 import { calculateDrivingScore } from './services/drivingScoreService';
 import DrivingRewards from './Components/DrivingRewards';
+import TripRouteMap from './Components/TripRouteMap';
 
 type Page =
   | 'login'
@@ -192,6 +198,14 @@ export default function App() {
     )
   );
   const [chosen, setChosen] = useState<Trip>(DEMO_TRIPS[0]);
+  // GPS coordinates retrieved for the selected trip.
+const [tripRoute, setTripRoute] = useState<SavedRoutePoint[]>([]);
+
+// Track whether the route is being retrieved.
+const [routeLoading, setRouteLoading] = useState(false);
+
+// Store any errors encountered while retrieving the route.
+const [routeError, setRouteError] = useState('');
   const [seconds, setSeconds] = useState(0);
   const [started, setStarted] = useState(false);
   // Stores GPS statistics for displaying live trip information.
@@ -809,6 +823,65 @@ export default function App() {
     }
   };
 
+// Retrieve the saved GPS route when Trip Details opens.
+useEffect(() => {
+  if (page !== 'details') {
+    return;
+  }
+
+  let cancelled = false;
+
+  const loadRoute = async () => {
+    setRouteLoading(true);
+    setRouteError('');
+    setTripRoute([]);
+
+    try {
+      const user = auth.currentUser;
+
+      if (!user) {
+        throw new Error("User is not authenticated");
+      }
+
+      // Retrieve the Firebase authentication token.
+      const token = await user.getIdToken();
+
+      // Retrieve the selected trip's GPS coordinates.
+      const route = await getTripRoute(chosen.id, token);
+
+      if (!cancelled) {
+        setTripRoute(route);
+
+        console.log(
+          `Trip ${chosen.id}: Retrieved ${route.length} GPS coordinates`
+        );
+      }
+
+    } catch (error) {
+      if (!cancelled) {
+        setRouteError(
+          error instanceof Error
+            ? error.message
+            : "Failed to retrieve GPS route"
+        );
+
+        console.error("GPS route retrieval error:", error);
+      }
+
+    } finally {
+      if (!cancelled) {
+        setRouteLoading(false);
+      }
+    }
+  };
+
+  loadRoute();
+
+  // Prevent outdated requests from updating the screen.
+  return () => {
+    cancelled = true;
+  };
+}, [page, chosen.id, isAuthenticated]);
 
   const openTrip = (trip: Trip) => { setChosen(trip); setPage('details'); };
 
@@ -1370,7 +1443,65 @@ export default function App() {
           }}
         />
       )}
-      {page === 'details' && <Section><Text onPress={() => setPage('history')} style={styles.back}>‹ Back to Trip History</Text><Heading>{chosen.date}</Heading><View style={[styles.spaceBetween, { marginVertical: 16 }]}><View><Text style={styles.muted}>Start time</Text><Text style={styles.label}>{chosen.start}</Text></View><View><Text style={styles.muted}>End time</Text><Text style={styles.label}>{chosen.end}</Text></View></View><View style={[styles.summary, styles.spaceBetween]}><Text><Text style={styles.noteTitle}>{chosen.minutes} min</Text> duration</Text><Text><Text style={styles.noteTitle}>{chosen.distance.toFixed(1)} km</Text> distance</Text></View><Heading>Recorded route</Heading><View style={styles.mapPlaceholder}><Text style={styles.muted}>Route visualization coming soon</Text><Text style={{ fontSize: 28, marginTop: 20 }}>○ ────── ●</Text><Text style={styles.muted}>Start{"        "}End</Text></View><Box><Heading>Trip driving score</Heading><Text style={styles.bigScore}>
+      {page === 'details' && <Section>
+  <Text
+    onPress={() => setPage('history')}
+    style={styles.back}
+  >
+    ‹ Back to Trip History
+  </Text>
+
+  <Heading>{chosen.date}</Heading>
+
+  <View style={[styles.spaceBetween, { marginVertical: 16 }]}>
+    <View>
+      <Text style={styles.muted}>Start time</Text>
+      <Text style={styles.label}>{chosen.start}</Text>
+    </View>
+
+    <View>
+      <Text style={styles.muted}>End time</Text>
+      <Text style={styles.label}>{chosen.end}</Text>
+    </View>
+  </View>
+
+  <View style={[styles.summary, styles.spaceBetween]}>
+    <Text>
+      <Text style={styles.noteTitle}>
+        {chosen.minutes} min
+      </Text> duration
+    </Text>
+
+    <Text>
+      <Text style={styles.noteTitle}>
+        {chosen.distance.toFixed(1)} km
+      </Text> distance
+    </Text>
+  </View>
+
+  <Heading>Recorded route</Heading>
+
+  {/* Display the recorded GPS route. */}
+  {routeLoading ? (
+    <View style={styles.mapPlaceholder}>
+      <ActivityIndicator size="large" color="#333333" />
+      <Text style={styles.muted}>
+        Loading recorded route...
+      </Text>
+    </View>
+  ) : routeError ? (
+    <View style={styles.mapPlaceholder}>
+      <Text style={styles.muted}>
+        {routeError}
+      </Text>
+    </View>
+  ) : (
+    <TripRouteMap key={chosen.id} route={tripRoute} />
+  )}
+
+  <Box>
+    <Heading>Trip driving score</Heading>
+    <Text style={styles.bigScore}>
         {chosen.score ?? "N/A"}
         <Text style={styles.scoreSuffix}>
           {chosen.score !== null ? " / 100" : ""}
