@@ -44,7 +44,9 @@ import type {
 
 import { calculateDrivingScore } from './services/drivingScoreService';
 import DrivingRewards from './Components/DrivingRewards';
+import InsuranceBenefits from './Components/InsuranceBenefits';
 import TripRouteMap from './Components/TripRouteMap';
+
 
 type Page =
   | 'login'
@@ -1630,7 +1632,11 @@ useEffect(() => {
             ‹ Back to Dashboard
           </Text>
 
-          <DrivingRewards drivingScore={monthlyScore} />
+          {/* Store rewards */}
+<DrivingRewards drivingScore={monthlyScore} />
+
+{/* Insurance benefits based on monthly driving performance */}
+<InsuranceBenefits drivingScore={monthlyScore} />
 
         </Section>
       )}
