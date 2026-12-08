@@ -1,3 +1,5 @@
+import { TRIPS_API_URL } from "../config/api";
+
 // Represents a GPS coordinate retrieved from the database.
 export type SavedRoutePoint = {
     latitude: number;
@@ -8,7 +10,7 @@ export type SavedRoutePoint = {
   };
 
   // Backend address for local development.
-  const API_URL = "http://localhost:3000/api/trips";
+  const API_URL = TRIPS_API_URL;
 
   // Retrieve the recorded GPS route for a completed trip.
   export async function getTripRoute(

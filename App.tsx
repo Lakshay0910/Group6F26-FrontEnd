@@ -50,7 +50,7 @@ import InsuranceBenefits from './Components/InsuranceBenefits';
 import TripRouteMap from './Components/TripRouteMap';
 import { ThemeProvider, useTheme } from './theme/ThemeContext';
 import type { ThemeColors } from './theme/colors';
-
+import { TRIPS_API_URL } from "./config/api";
 
 // Use theme-aware colours while retaining Lakshay's original score thresholds.
 function scoreColor(value: number | null, colors: ThemeColors) {
@@ -333,7 +333,7 @@ const [routeError, setRouteError] = useState('');
           const token = await user.getIdToken();
 
           const response = await fetch(
-            "http://localhost:3000/api/trips/history",
+            `${TRIPS_API_URL}/history`,
             {
               method: "GET",
               headers: {
@@ -623,7 +623,7 @@ const [routeError, setRouteError] = useState('');
       const token = await user.getIdToken();
 
       const response = await fetch(
-        "http://localhost:3000/api/trips/start",
+        `${TRIPS_API_URL}/start`,
         {
           method: "POST",
           headers: {
@@ -738,7 +738,7 @@ const [routeError, setRouteError] = useState('');
 
       // Complete the trip and save statistics.
       const response = await fetch(
-        "http://localhost:3000/api/trips/end",
+        `${TRIPS_API_URL}/end`,
         {
           method: "POST",
           headers: {
