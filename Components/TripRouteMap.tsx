@@ -1,3 +1,5 @@
+import { useTheme } from '../theme/ThemeContext';
+import type { ThemeColors } from '../theme/colors';
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import type { SavedRoutePoint } from '../services/tripRouteService';
@@ -8,6 +10,8 @@ type Props = {
 
 // Fallback component for platforms without native maps.
 export default function TripRouteMap({ route }: Props) {
+  const { colors } = useTheme();
+  const styles = React.useMemo(() => createStyles(colors), [colors]);
   return (
     <View style={styles.container}>
       {route.length === 0 ? (
@@ -34,10 +38,10 @@ export default function TripRouteMap({ route }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
   container: {
     minHeight: 170,
-    backgroundColor: '#F5F5F5',
+    backgroundColor: colors.surface,
     justifyContent: 'center',
     alignItems: 'center',
     marginVertical: 14,
@@ -48,11 +52,11 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 16,
     fontWeight: '600',
-    color: '#333333',
+    color: colors.text,
   },
   message: {
     fontSize: 14,
-    color: '#666666',
+    color: colors.secondaryText,
     textAlign: 'center',
   },
 });

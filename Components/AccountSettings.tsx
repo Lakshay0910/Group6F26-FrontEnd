@@ -1,3 +1,4 @@
+import BackButton from './BackButton';
 import React, { useState, useRef, useEffect } from 'react';
 import { useTheme } from '../theme/ThemeContext';
 import type { AppearanceMode } from '../theme/colors';
@@ -151,9 +152,7 @@ setPasswordSuccess('Your password has been updated successfully!');
   style={styles.container}
   keyboardShouldPersistTaps="handled"
 >
-      <Pressable onPress={onBack}>
-        <Text style={styles.backText}>‹ Driver Profile</Text>
-      </Pressable>
+      <BackButton text="Driver Profile" onPress={onBack} />
 
       <Text style={styles.title}>Account Settings</Text>
       <Text style={styles.subtitle}>

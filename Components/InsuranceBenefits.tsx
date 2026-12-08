@@ -1,3 +1,5 @@
+import { useTheme } from '../theme/ThemeContext';
+import type { ThemeColors } from '../theme/colors';
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { calculateInsuranceBenefit } from '../services/insuranceService';
@@ -18,13 +20,15 @@ const INSURANCE_TIERS = [
 export default function InsuranceBenefits({
   drivingScore,
 }: InsuranceBenefitsProps) {
+  const { colors } = useTheme();
+  const styles = React.useMemo(() => createStyles(colors), [colors]);
 
   // Calculate benefits based on the driver's monthly score.
   const benefit = calculateInsuranceBenefit(drivingScore);
 
   const statusColor = benefit.eligible
-    ? '#059669'
-    : '#B45309';
+    ? colors.success
+    : colors.warning;
 
   return (
     <View style={styles.container}>
@@ -155,10 +159,10 @@ export default function InsuranceBenefits({
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
   container: {
     padding: 20,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.background,
     borderRadius: 12,
     marginTop: 20,
   },
@@ -166,19 +170,19 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 24,
     fontWeight: 'bold',
-    color: '#1F2937',
+    color: colors.text,
   },
 
   subtitle: {
     fontSize: 15,
-    color: '#6B7280',
+    color: colors.secondaryText,
     marginTop: 8,
   },
 
   card: {
-    backgroundColor: '#F9FAFB',
+    backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: '#E5E7EB',
+    borderColor: colors.border,
     borderRadius: 12,
     padding: 16,
     marginTop: 16,
@@ -187,7 +191,7 @@ const styles = StyleSheet.create({
   label: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#374151',
+    color: colors.text,
   },
 
   score: {
@@ -204,7 +208,7 @@ const styles = StyleSheet.create({
 
   progressTrack: {
     height: 8,
-    backgroundColor: '#E5E7EB',
+    backgroundColor: colors.border,
     borderRadius: 8,
     marginTop: 16,
     overflow: 'hidden',
@@ -223,7 +227,7 @@ const styles = StyleSheet.create({
 
   description: {
     fontSize: 14,
-    color: '#6B7280',
+    color: colors.secondaryText,
     marginTop: 6,
     lineHeight: 20,
   },
@@ -231,7 +235,7 @@ const styles = StyleSheet.create({
   sectionTitle: {
     fontSize: 18,
     fontWeight: 'bold',
-    color: '#1F2937',
+    color: colors.text,
     marginBottom: 10,
   },
 
@@ -241,38 +245,38 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     padding: 12,
     borderBottomWidth: 1,
-    borderBottomColor: '#E5E7EB',
+    borderBottomColor: colors.border,
   },
 
   currentTier: {
-    backgroundColor: '#ECFDF5',
+    backgroundColor: colors.successBackground,
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: '#A7F3D0',
+    borderColor: colors.success,
   },
 
   tierTitle: {
     fontSize: 15,
     fontWeight: '600',
-    color: '#1F2937',
+    color: colors.text,
   },
 
   tierDiscount: {
     fontSize: 18,
     fontWeight: 'bold',
-    color: '#059669',
+    color: colors.success,
   },
 
   currentTierLabel: {
     fontSize: 12,
     fontWeight: '600',
-    color: '#059669',
+    color: colors.success,
     marginTop: 5,
   },
 
   notice: {
     fontSize: 13,
-    color: '#92400E',
+    color: colors.warning,
     marginTop: 16,
     lineHeight: 19,
   },

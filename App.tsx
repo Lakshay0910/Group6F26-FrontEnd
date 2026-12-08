@@ -1,3 +1,5 @@
+import Svg, { Circle } from 'react-native-svg';
+import BackButton from './Components/BackButton';
 import {
   createUserWithEmailAndPassword,
   signInWithEmailAndPassword,
@@ -49,6 +51,34 @@ import TripRouteMap from './Components/TripRouteMap';
 import { ThemeProvider, useTheme } from './theme/ThemeContext';
 import type { ThemeColors } from './theme/colors';
 
+
+// Use theme-aware colours while retaining Lakshay's original score thresholds.
+function scoreColor(value: number | null, colors: ThemeColors) {
+  if (value === null || !Number.isFinite(value)) return colors.secondaryText;
+  return value >= 90 ? colors.success : value >= 84 ? colors.warning : colors.error;
+}
+
+function ScoreRing({ value }: { value: number | null }) {
+  const { colors } = useTheme();
+  const styles = useAppStyles();
+  const circumference = 2 * Math.PI * 83;
+  const available = value !== null && Number.isFinite(value);
+  const progress = available ? Math.max(0, Math.min(100, value!)) : 0;
+  const color = scoreColor(value, colors);
+  return (
+    <View accessible accessibilityLabel={available ? `Driving score ${value} out of 100` : 'No driving score available'}
+      style={{ width: 200, height: 200, alignItems: 'center', justifyContent: 'center' }}>
+      <Svg width={200} height={200} viewBox="0 0 200 200" style={StyleSheet.absoluteFill}>
+        <Circle cx={100} cy={100} r={83} stroke={colors.border} strokeWidth={12} fill="none" />
+        {progress > 0 && <Circle cx={100} cy={100} r={83} stroke={color} strokeWidth={12}
+          fill="none" strokeLinecap="round" strokeDasharray={[circumference, circumference]}
+          strokeDashoffset={circumference * (1 - progress / 100)} rotation={-90} originX={100} originY={100} />}
+      </Svg>
+      <Text style={{ fontSize: 48, fontWeight: '700', color }}>{available ? value : 'N/A'}</Text>
+      <Text style={styles.muted}>{available ? 'out of 100' : 'No score yet'}</Text>
+    </View>
+  );
+}
 
 type Page =
   | 'login'
@@ -154,6 +184,8 @@ function DriveWiseApp() {
   const [historyLoading, setHistoryLoading] = useState(false);
   const [historyError, setHistoryError] = useState('');
   const [scoreCardWidth, setScoreCardWidth] = useState(300);
+  const [scorePage, setScorePage] = useState(0);
+  useEffect(() => { if (page === 'driver') setScorePage(0); }, [page]);
   const today = new Date();
 
   // Start of the current week (Monday)
@@ -1043,7 +1075,7 @@ useEffect(() => {
       contentContainerStyle={{ paddingBottom: 26 }}
       keyboardShouldPersistTaps="handled"
     >
-      {page !== 'settings' && <View style={styles.header}><Text style={styles.eyebrow}>SMARTPHONE-BASED DRIVER ANALYTICS SYSTEM</Text><Text style={styles.title}>{title}</Text><Text style={styles.subtitle}>{subtitle}</Text></View>}
+      {page !== 'settings' && page !== 'profile' && <View style={styles.header}><Text style={styles.eyebrow}>SMARTPHONE-BASED DRIVER ANALYTICS SYSTEM</Text><Text style={styles.title}>{title}</Text><Text style={styles.subtitle}>{subtitle}</Text></View>}
       {notice ? <Pressable onPress={() => setNotice('')} style={styles.notice}><Text style={styles.muted}>{notice}   ×</Text></Pressable> : null}
       {page === 'login' && <Section><Heading>Welcome back.</Heading><Text style={styles.description}>Log in to view your trips or the driving summaries shared with you.</Text><Field title="Email" value={email} onChange={setEmail} placeholder="you@example.com" /><Field title="Password" value={password} onChange={setPassword} placeholder="Enter your password" secure />
         <View style={{ marginBottom: 16 }}><Text style={styles.label}>Demo account type</Text><View style={styles.choiceRow}><Pressable onPress={() => setParent(false)} style={[styles.choice, !parent && styles.choiceActive]}><Text style={styles.bodyText}>Driver</Text></Pressable><Pressable onPress={() => setParent(true)} style={[styles.choice, parent && styles.choiceActive]}><Text style={styles.bodyText}>Parent</Text></Pressable></View></View>
@@ -1122,6 +1154,7 @@ useEffect(() => {
           <ScrollView
             horizontal
             pagingEnabled
+            onMomentumScrollEnd={event => setScorePage(Math.max(0, Math.min(2, Math.round(event.nativeEvent.contentOffset.x / Math.max(1, scoreCardWidth)))))}
             showsHorizontalScrollIndicator={false}
             style={{ marginTop: 12 }}
           >
@@ -1146,35 +1179,22 @@ useEffect(() => {
                 key={index}
                 style={{
                   width: scoreCardWidth,
-                  padding: 20,
-                  marginRight: 0,
-                  borderWidth: 1,
-                  borderColor: colors.border,
-                  borderRadius: 12,
-                  backgroundColor: colors.card,
+                  paddingVertical: 12,
+                  alignItems: 'center',
                 }}
               >
+                <ScoreRing value={item.value} />
                 <Heading>{item.title}</Heading>
-
-                {item.value !== null ? (
-                  <Text style={styles.bigScore}>
-                    {item.value}
-                    <Text style={styles.scoreSuffix}>
-                      {' / 100'}
-                    </Text>
-                  </Text>
-                ) : (
-                  <Text style={styles.muted}>
-                    No driving score available
-                  </Text>
-                )}
-
                 <Text style={styles.muted}>
                   {item.period}
                 </Text>
               </View>
             ))}
           </ScrollView>
+          <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 8, marginTop: 12 }}>
+            {[0, 1, 2].map(i => <View key={i} style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: i === scorePage ? colors.accent : colors.border }} />)}
+          </View>
+          <Text style={[styles.muted, { textAlign: 'center', marginTop: 8 }]}>Swipe to view more scores</Text>
         </View>
 
         {/* Start actual GPS and motion tracking */}
@@ -1232,6 +1252,7 @@ useEffect(() => {
 
       {page === 'profile' && (
         <DriverProfile
+          onBack={() => setPage('driver')}
           onOpenSettings={() => {
             setNotice('');
             setPage('settings');
@@ -1510,12 +1531,12 @@ useEffect(() => {
 
   <Box>
     <Heading>Trip driving score</Heading>
-    <Text style={styles.bigScore}>
+    <Text style={[styles.bigScore, { color: scoreColor(chosen.score, colors) }]}>
         {chosen.score ?? "N/A"}
         <Text style={styles.scoreSuffix}>
           {chosen.score !== null ? " / 100" : ""}
         </Text>
-      </Text><View style={styles.track}><View style={[styles.fill, { width: `${chosen.score ?? 0}%` as `${number}%` }]} /></View></Box><View style={[styles.spaceBetween, { marginTop: 24 }]}><Heading>Driving events</Heading><Text style={styles.muted}>{chosen.speeding + chosen.braking + chosen.acceleration} total</Text></View><EventRow label="Speeding" count={chosen.speeding} /><EventRow label="Harsh braking" count={chosen.braking} /><EventRow label="Sudden acceleration" count={chosen.acceleration} /></Section>}
+      </Text><View style={styles.track}><View style={[styles.fill, { backgroundColor: scoreColor(chosen.score, colors), width: `${chosen.score ?? 0}%` as `${number}%` }]} /></View></Box><View style={[styles.spaceBetween, { marginTop: 24 }]}><Heading>Driving events</Heading><Text style={styles.muted}>{chosen.speeding + chosen.braking + chosen.acceleration} total</Text></View><EventRow label="Speeding" count={chosen.speeding} /><EventRow label="Harsh braking" count={chosen.braking} /><EventRow label="Sudden acceleration" count={chosen.acceleration} /></Section>}
 
       {page === 'analytics' && (
         <Section>
@@ -1537,7 +1558,7 @@ useEffect(() => {
               <Box>
                 <Heading>Average driving score</Heading>
 
-                <Text style={styles.bigScore}>
+                <Text style={[styles.bigScore, { color: scoreColor(score, colors) }]}>
                   {score ?? 'N/A'}
                   <Text style={styles.scoreSuffix}>
                     {score !== null ? ' / 100' : ''}
@@ -1549,7 +1570,7 @@ useEffect(() => {
                     <View
                       style={[
                         styles.fill,
-                        { width: `${score}%` as `${number}%` }
+                        { backgroundColor: scoreColor(score, colors), width: `${score}%` as `${number}%` }
                       ]}
                     />
                   </View>
@@ -1651,7 +1672,7 @@ useEffect(() => {
     {!isAuth && <TabBar page={page} navigate={p => { setNotice(''); setPage(p); }} parent={parent} />}
   </View></SafeAreaView>;
 }
-function TripRow({ trip, open }: { trip: Trip; open: () => void }) { const styles = useAppStyles(); return <Pressable onPress={open} style={styles.tripRow}><View style={{ flex: 1 }}><Text style={styles.tripName}>{trip.date} · {trip.start}</Text><Text style={styles.muted}>{trip.minutes} min · {trip.distance.toFixed(1)} km</Text></View><Text style={styles.tripScore}>{trip.score ?? "N/A"}<Text style={styles.scoreSuffix}>{trip.score !== null ? " /100" : ""}</Text></Text><Text style={styles.chevron}>›</Text></Pressable>; }
+function TripRow({ trip, open }: { trip: Trip; open: () => void }) { const { colors } = useTheme(); const styles = useAppStyles(); return <Pressable onPress={open} style={styles.tripRow}><View style={{ flex: 1 }}><Text style={styles.tripName}>{trip.date} · {trip.start}</Text><Text style={styles.muted}>{trip.minutes} min · {trip.distance.toFixed(1)} km</Text></View><Text style={[styles.tripScore, { color: scoreColor(trip.score, colors) }]}>{trip.score ?? "N/A"}<Text style={styles.scoreSuffix}>{trip.score !== null ? " /100" : ""}</Text></Text><Text style={styles.chevron}>›</Text></Pressable>; }
 function EventRow({
   label,
   count,
@@ -1682,14 +1703,6 @@ function EventRow({
   );
 }
 
-function BackButton({ text, onPress }: { text: string; onPress: () => void }) {
-  const styles = useAppStyles();
-  return (
-    <Pressable accessibilityRole="button" onPress={onPress} style={styles.backButton}>
-      <Text style={styles.back}>‹  {text}</Text>
-    </Pressable>
-  );
-}
 
 function useAppStyles() {
   const { colors } = useTheme();

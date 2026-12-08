@@ -1,3 +1,5 @@
+import { useTheme } from '../theme/ThemeContext';
+import type { ThemeColors } from '../theme/colors';
 import React from 'react';
 import { View, StyleSheet, Text } from 'react-native';
 import MapView, { Marker, Polyline } from 'react-native-maps';
@@ -8,6 +10,8 @@ type Props = {
 };
 
 export default function TripRouteMap({ route }: Props) {
+  const { colors } = useTheme();
+  const styles = React.useMemo(() => createStyles(colors), [colors]);
   // Reference used to adjust the map camera.
   const mapRef = React.useRef<MapView>(null);
 
@@ -65,7 +69,7 @@ export default function TripRouteMap({ route }: Props) {
         {/* Display the recorded driving route. */}
         <Polyline
           coordinates={coordinates}
-          strokeColor="#2563EB"
+          strokeColor={colors.accent}
           strokeWidth={4}
         />
 
@@ -93,7 +97,7 @@ export default function TripRouteMap({ route }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
   container: {
     marginVertical: 14,
   },
@@ -104,13 +108,13 @@ const styles = StyleSheet.create({
   },
   caption: {
     fontSize: 12,
-    color: '#666666',
+    color: colors.secondaryText,
     textAlign: 'center',
     marginTop: 8,
   },
   placeholder: {
     height: 170,
-    backgroundColor: '#F5F5F5',
+    backgroundColor: colors.surface,
     justifyContent: 'center',
     alignItems: 'center',
     marginVertical: 14,
@@ -119,7 +123,7 @@ const styles = StyleSheet.create({
   },
   message: {
     fontSize: 14,
-    color: '#666666',
+    color: colors.secondaryText,
     textAlign: 'center',
   },
 });

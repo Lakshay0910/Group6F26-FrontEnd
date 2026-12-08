@@ -1,3 +1,6 @@
+import BackButton from './BackButton';
+import { useTheme } from '../theme/ThemeContext';
+import type { ThemeColors } from '../theme/colors';
 import React, { useState } from 'react';
 import {
   View,
@@ -12,11 +15,15 @@ import { auth } from '../firebaseConfig';
 
 type Props = {
   onOpenSettings: () => void;
+  onBack: () => void;
 };
 
 export default function DriverProfile({
   onOpenSettings,
+  onBack,
 }: Props) {
+  const { colors } = useTheme();
+  const styles = React.useMemo(() => createStyles(colors), [colors]);
   const user = auth.currentUser;
 
   const [name, setName] = useState(
@@ -53,6 +60,7 @@ export default function DriverProfile({
 
   return (
     <View style={styles.container}>
+      <BackButton text="Back to Dashboard" onPress={onBack} />
       <Text style={styles.heading}>Driver Profile</Text>
       <Text style={styles.subtitle}>
         View and manage your driver account
@@ -67,6 +75,7 @@ export default function DriverProfile({
             value={name}
             onChangeText={setName}
             placeholder="Enter your name"
+            placeholderTextColor={colors.placeholder}
           />
         ) : (
           <Text style={styles.value}>
@@ -103,7 +112,7 @@ export default function DriverProfile({
               setEditing(false);
             }}
           >
-            <Text>Cancel</Text>
+            <Text style={{ color: colors.text }}>Cancel</Text>
           </Pressable>
         )}
       </View>
@@ -115,60 +124,61 @@ export default function DriverProfile({
         <Text style={styles.settingsText}>
           Account Settings
         </Text>
-        <Text>›</Text>
+        <Text style={{ color: colors.text }}>›</Text>
       </Pressable>
     </View>
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
   container: {
     flex: 1,
     padding: 20,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.background,
   },
   heading: {
     fontSize: 26,
     fontWeight: 'bold',
-    color: '#262626',
+    color: colors.text,
   },
   subtitle: {
-    color: '#666666',
+    color: colors.secondaryText,
     marginTop: 5,
     marginBottom: 25,
   },
   card: {
     borderWidth: 1,
-    borderColor: '#BABABA',
+    borderColor: colors.border,
     padding: 20,
     borderRadius: 6,
   },
   label: {
     fontSize: 13,
-    color: '#666666',
+    color: colors.secondaryText,
     marginTop: 15,
   },
   value: {
     fontSize: 16,
-    color: '#262626',
+    color: colors.text,
     marginTop: 5,
   },
   input: {
+    color: colors.text,
     borderWidth: 1,
-    borderColor: '#BABABA',
+    borderColor: colors.border,
     padding: 12,
     marginTop: 5,
     borderRadius: 4,
   },
   button: {
-    backgroundColor: '#333333',
+    backgroundColor: colors.primary,
     padding: 14,
     marginTop: 25,
     alignItems: 'center',
     borderRadius: 4,
   },
   buttonText: {
-    color: '#FFFFFF',
+    color: colors.primaryText,
     fontWeight: 'bold',
   },
   cancelButton: {
@@ -177,13 +187,14 @@ const styles = StyleSheet.create({
   },
   settingsRow: {
     borderWidth: 1,
-    borderColor: '#BABABA',
+    borderColor: colors.border,
     padding: 18,
     marginTop: 20,
     flexDirection: 'row',
     justifyContent: 'space-between',
   },
   settingsText: {
+    color: colors.text,
     fontSize: 16,
     fontWeight: '500',
   },
