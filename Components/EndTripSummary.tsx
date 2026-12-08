@@ -1,10 +1,12 @@
+import BackButton from './BackButton';
+import { useTheme } from '../theme/ThemeContext';
+import type { ThemeColors } from '../theme/colors';
 
 import React from 'react';
 import {
   View,
   Text,
   ScrollView,
-  Pressable,
   StyleSheet,
 } from 'react-native';
 
@@ -30,6 +32,8 @@ export default function EndTripSummary({
   trip,
   onDashboard,
 }: Props) {
+  const { colors } = useTheme();
+  const styles = React.useMemo(() => createStyles(colors), [colors]);
   const start = new Date(trip.started_at);
 
   const end = trip.ended_at
@@ -249,23 +253,15 @@ export default function EndTripSummary({
       </View>
 
       {/* Return to dashboard */}
-      <Pressable
-        style={styles.button}
-        onPress={onDashboard}
-        accessibilityRole="button"
-      >
-        <Text style={styles.buttonText}>
-          Return to Dashboard
-        </Text>
-      </Pressable>
+      <BackButton text="Return to Dashboard" onPress={onDashboard} />
     </ScrollView>
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
   screen: {
     flex: 1,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.background,
   },
 
   content: {
@@ -275,7 +271,7 @@ const styles = StyleSheet.create({
 
   card: {
     borderWidth: 1,
-    borderColor: '#DDDDDD',
+    borderColor: colors.border,
     borderRadius: 8,
     padding: 16,
     marginBottom: 16,
@@ -284,30 +280,30 @@ const styles = StyleSheet.create({
   heading: {
     fontSize: 16,
     fontWeight: 'bold',
-    color: '#222222',
+    color: colors.text,
     marginBottom: 12,
   },
 
   row: {
     fontSize: 14,
-    color: '#333333',
+    color: colors.text,
     marginBottom: 10,
   },
 
   score: {
     fontSize: 40,
     fontWeight: 'bold',
-    color: '#222222',
+    color: colors.text,
   },
 
   scoreTotal: {
     fontSize: 16,
-    color: '#777777',
+    color: colors.secondaryText,
   },
 
   progressBackground: {
     height: 8,
-    backgroundColor: '#E5E5E5',
+    backgroundColor: colors.border,
     borderRadius: 4,
     marginTop: 12,
     overflow: 'hidden',
@@ -315,7 +311,7 @@ const styles = StyleSheet.create({
 
   progressFill: {
     height: 8,
-    backgroundColor: '#333333',
+    backgroundColor: colors.primary,
     borderRadius: 4,
   },
 
@@ -324,36 +320,36 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingVertical: 10,
     borderBottomWidth: 1,
-    borderBottomColor: '#EEEEEE',
+    borderBottomColor: colors.border,
   },
 
   eventName: {
-    color: '#333333',
+    color: colors.text,
     fontSize: 14,
   },
 
   eventCount: {
-    color: '#222222',
+    color: colors.text,
     fontSize: 14,
     fontWeight: 'bold',
   },
 
   muted: {
     fontSize: 14,
-    color: '#777777',
+    color: colors.secondaryText,
     lineHeight: 21,
     marginBottom: 10,
   },
 
   button: {
-    backgroundColor: '#333333',
+    backgroundColor: colors.primary,
     padding: 16,
     borderRadius: 6,
     alignItems: 'center',
   },
 
   buttonText: {
-    color: '#FFFFFF',
+    color: colors.primaryText,
     fontWeight: 'bold',
     fontSize: 15,
   },
