@@ -1,5 +1,7 @@
-
 import React, { useState, useRef, useEffect } from 'react';
+import { useTheme } from '../theme/ThemeContext';
+import type { AppearanceMode } from '../theme/colors';
+import type { ThemeColors } from '../theme/colors';
 
 import {
   View,
@@ -7,7 +9,6 @@ import {
   TextInput,
   Pressable,
   StyleSheet,
-  Alert,
   ScrollView,
 } from 'react-native';
 
@@ -15,7 +16,6 @@ import {
   EmailAuthProvider,
   reauthenticateWithCredential,
   updatePassword,
-  signOut,
 } from 'firebase/auth';
 
 import { auth } from '../firebaseConfig';
@@ -35,6 +35,35 @@ export default function AccountSettings({
   onScrollToSection,
   onScrollToTop,
 }: Props) {
+  const { appearance, setAppearance, colors } = useTheme();
+  const styles = createStyles(colors);
+
+// Available display preferences
+const appearanceOptions: {
+  value: AppearanceMode;
+  title: string;
+  description: string;
+  symbol: string;
+}[] = [
+  {
+    value: 'light',
+    title: 'Light Mode',
+    description: 'Always use light mode',
+    symbol: '☀',
+  },
+  {
+    value: 'dark',
+    title: 'Dark Mode',
+    description: 'Always use dark mode',
+    symbol: '☾',
+  },
+  {
+    value: 'system',
+    title: 'System Default',
+    description: 'Follow your device settings',
+    symbol: '◐',
+  },
+];
   const [activeSection, setActiveSection] = useState<
     'none' | 'password' | 'faq' | 'support'
   >('none');
@@ -132,7 +161,7 @@ setPasswordSuccess('Your password has been updated successfully!');
       </Text>
 
 {passwordSuccess !== '' && (
-  <Text style={{ color: 'green', fontWeight: 'bold', marginTop: 12, marginBottom: 12 }}>
+  <Text style={{ color: colors.success, fontWeight: 'bold', marginTop: 12, marginBottom: 12 }}>
     {passwordSuccess}
   </Text>
 )}
@@ -141,7 +170,7 @@ setPasswordSuccess('Your password has been updated successfully!');
 
       <Pressable style={styles.row} onPress={onEditProfile}>
         <Text style={styles.rowText}>Edit Profile</Text>
-        <Text>›</Text>
+        <Text style={{ color: colors.secondaryText }}>›</Text>
       </Pressable>
 
       <Pressable
@@ -149,9 +178,93 @@ setPasswordSuccess('Your password has been updated successfully!');
         onPress={() => setActiveSection('password')}
       >
         <Text style={styles.rowText}>Change Password</Text>
-        <Text>›</Text>
+        <Text style={{ color: colors.secondaryText }}>›</Text>
       </Pressable>
 
+      {/* Appearance preferences */}
+<Text
+  style={[
+    styles.sectionTitle,
+    { color: colors.text },
+  ]}
+>
+  Appearance
+</Text>
+
+<Text
+  style={{
+    color: colors.secondaryText,
+    marginBottom: 14,
+    fontSize: 14,
+  }}
+>
+  Choose how DriveWise looks on your device.
+</Text>
+
+{appearanceOptions.map((option) => {
+  const selected = appearance === option.value;
+
+  return (
+    <Pressable
+      key={option.value}
+      onPress={() => setAppearance(option.value)}
+      accessibilityRole="radio"
+      accessibilityState={{ checked: selected }}
+      style={[
+        styles.appearanceOption,
+        {
+          backgroundColor: selected
+            ? colors.backButtonBackground
+            : colors.card,
+          borderColor: selected
+            ? colors.accent
+            : colors.border,
+          borderWidth: selected ? 2 : 1,
+        },
+      ]}
+    >
+      <Text
+        style={[
+          styles.appearanceSymbol,
+          { color: colors.text },
+        ]}
+      >
+        {option.symbol}
+      </Text>
+
+      <View style={{ flex: 1 }}>
+        <Text
+          style={[
+            styles.appearanceTitle,
+            { color: colors.text },
+          ]}
+        >
+          {option.title}
+        </Text>
+
+        <Text
+          style={[
+            styles.appearanceDescription,
+            { color: colors.secondaryText },
+          ]}
+        >
+          {option.description}
+        </Text>
+      </View>
+
+      <Text
+        style={{
+          fontSize: 22,
+          color: selected
+            ? colors.accent
+            : colors.secondaryText,
+        }}
+      >
+        {selected ? '◉' : '○'}
+      </Text>
+    </Pressable>
+  );
+})}
       <Text style={styles.sectionTitle}>Help & Support</Text>
 
       <Pressable
@@ -161,7 +274,7 @@ setPasswordSuccess('Your password has been updated successfully!');
         <Text style={styles.rowText}>
           Frequently Asked Questions (FAQs)
         </Text>
-        <Text>›</Text>
+        <Text style={{ color: colors.secondaryText }}>›</Text>
       </Pressable>
 
       <Pressable
@@ -169,7 +282,7 @@ setPasswordSuccess('Your password has been updated successfully!');
         onPress={() => setActiveSection('support')}
       >
         <Text style={styles.rowText}>Contact Support</Text>
-        <Text>›</Text>
+        <Text style={{ color: colors.secondaryText }}>›</Text>
       </Pressable>
 
       <Pressable style={styles.logoutButton} onPress={onLogout}>
@@ -178,43 +291,70 @@ setPasswordSuccess('Your password has been updated successfully!');
 
   
 {activeSection === 'password' && (
-  <View style={{ marginTop: 24, padding: 16, borderWidth: 1, borderColor: '#DDDDDD', borderRadius: 8 }}>
-    <Text style={{ fontSize: 20, fontWeight: 'bold', marginBottom: 16 }}>
+  <View style={{ marginTop: 24, padding: 16, borderWidth: 1, borderColor: colors.border, borderRadius: 8 }}>
+    <Text style={{ color: colors.text, fontSize: 20, fontWeight: 'bold', marginBottom: 16 }}>
       Change Password
     </Text>
 
-    <Text>Current Password</Text>
+    <Text style={{ color: colors.text }}>Current Password</Text>
     <TextInput
       value={currentPassword}
       onChangeText={setCurrentPassword}
       placeholder="Enter current password"
       secureTextEntry
       autoCapitalize="none"
-      style={{ borderWidth: 1, borderColor: '#CCCCCC', padding: 12, marginBottom: 12 }}
+      placeholderTextColor={colors.placeholder}
+style={{
+  borderWidth: 1,
+  borderColor: colors.border,
+  backgroundColor: colors.surface,
+  color: colors.text,
+  borderRadius: 8,
+  padding: 12,
+  marginBottom: 12,
+}}
     />
 
-    <Text>New Password</Text>
+    <Text style={{ color: colors.text }}>New Password</Text>
     <TextInput
       value={newPassword}
       onChangeText={setNewPassword}
       placeholder="Enter new password"
       secureTextEntry
       autoCapitalize="none"
-      style={{ borderWidth: 1, borderColor: '#CCCCCC', padding: 12, marginBottom: 12 }}
+      placeholderTextColor={colors.placeholder}
+style={{
+  borderWidth: 1,
+  borderColor: colors.border,
+  backgroundColor: colors.surface,
+  color: colors.text,
+  borderRadius: 8,
+  padding: 12,
+  marginBottom: 12,
+}}
     />
 
-    <Text>Confirm New Password</Text>
+    <Text style={{ color: colors.text }}>Confirm New Password</Text>
     <TextInput
       value={confirmPassword}
       onChangeText={setConfirmPassword}
       placeholder="Confirm new password"
       secureTextEntry
       autoCapitalize="none"
-      style={{ borderWidth: 1, borderColor: '#CCCCCC', padding: 12, marginBottom: 12 }}
+      placeholderTextColor={colors.placeholder}
+style={{
+  borderWidth: 1,
+  borderColor: colors.border,
+  backgroundColor: colors.surface,
+  color: colors.text,
+  borderRadius: 8,
+  padding: 12,
+  marginBottom: 12,
+}}
     />
 
     {passwordError !== '' && (
-      <Text style={{ color: 'red', marginBottom: 12 }}>
+      <Text style={{ color: colors.error, marginBottom: 12 }}>
         {passwordError}
       </Text>
     )}
@@ -222,9 +362,9 @@ setPasswordSuccess('Your password has been updated successfully!');
     <Pressable
       onPress={handleChangePassword}
       disabled={passwordLoading}
-      style={{ backgroundColor: '#333333', padding: 14, alignItems: 'center' }}
+      style={{ backgroundColor: colors.primary, padding: 14, alignItems: 'center' }}
     >
-      <Text style={{ color: '#FFFFFF', fontWeight: 'bold' }}>
+      <Text style={{ color: colors.primaryText, fontWeight: 'bold' }}>
         {passwordLoading ? 'Updating...' : 'Update Password'}
       </Text>
     </Pressable>
@@ -239,7 +379,7 @@ setPasswordSuccess('Your password has been updated successfully!');
       }}
       style={{ padding: 14, alignItems: 'center' }}
     >
-      <Text>Cancel</Text>
+      <Text style={{ color: colors.text }}>Cancel</Text>
     </Pressable>
   </View>
 )}
@@ -250,52 +390,52 @@ setPasswordSuccess('Your password has been updated successfully!');
       marginTop: 24,
       padding: 16,
       borderWidth: 1,
-      borderColor: '#DDDDDD',
+      borderColor: colors.border,
       borderRadius: 8,
     }}
   >
-    <Text style={{ fontSize: 20, fontWeight: 'bold', marginBottom: 16 }}>
+    <Text style={{ color: colors.text, fontSize: 20, fontWeight: 'bold', marginBottom: 16 }}>
       Frequently Asked Questions
     </Text>
 
-    <Text style={{ fontWeight: 'bold', marginBottom: 6 }}>
+    <Text style={{ color: colors.text, fontWeight: 'bold', marginBottom: 6 }}>
       1. How can I edit my driver profile?
     </Text>
-    <Text style={{ marginBottom: 16 }}>
+    <Text style={{ color: colors.secondaryText, marginBottom: 16 }}>
       Open Account Settings and select Edit Profile to update your display name.
     </Text>
 
-    <Text style={{ fontWeight: 'bold', marginBottom: 6 }}>
+    <Text style={{ color: colors.text, fontWeight: 'bold', marginBottom: 6 }}>
       2. How do I change my password?
     </Text>
-    <Text style={{ marginBottom: 16 }}>
+    <Text style={{ color: colors.secondaryText, marginBottom: 16 }}>
       Select Change Password, enter your current password, and choose a new password.
     </Text>
 
-    <Text style={{ fontWeight: 'bold', marginBottom: 6 }}>
+    <Text style={{ color: colors.text, fontWeight: 'bold', marginBottom: 6 }}>
       3. Where can I view my trips?
     </Text>
-    <Text style={{ marginBottom: 16 }}>
+    <Text style={{ color: colors.secondaryText, marginBottom: 16 }}>
       Open the Trips tab to access your trip information.
     </Text>
 
-    <Text style={{ fontWeight: 'bold', marginBottom: 6 }}>
+    <Text style={{ color: colors.text, fontWeight: 'bold', marginBottom: 6 }}>
       4. How do I log out?
     </Text>
-    <Text style={{ marginBottom: 16 }}>
+    <Text style={{ color: colors.secondaryText, marginBottom: 16 }}>
       Select Logout from Account Settings to sign out of your account.
     </Text>
 
     <Pressable
       onPress={() => setActiveSection('none')}
       style={{
-        backgroundColor: '#333333',
+        backgroundColor: colors.primary,
         padding: 14,
         alignItems: 'center',
         borderRadius: 6,
       }}
     >
-      <Text style={{ color: '#FFFFFF', fontWeight: 'bold' }}>
+      <Text style={{ color: colors.primaryText, fontWeight: 'bold' }}>
         Close FAQs
       </Text>
     </Pressable>
@@ -307,10 +447,11 @@ setPasswordSuccess('Your password has been updated successfully!');
     marginTop: 24,
     padding: 16,
     borderWidth: 1,
-    borderColor: '#DDDDDD',
+    borderColor: colors.border,
     borderRadius: 8,
   }}>
     <Text style={{
+      color: colors.text,
       fontSize: 20,
       fontWeight: 'bold',
       marginBottom: 12,
@@ -318,11 +459,11 @@ setPasswordSuccess('Your password has been updated successfully!');
       Contact Support
     </Text>
 
-    <Text style={{ marginBottom: 12 }}>
+    <Text style={{ color: colors.secondaryText, marginBottom: 12 }}>
       Need help with your DriveWise account?
     </Text>
 
-    <Text style={{ marginBottom: 16 }}>
+    <Text style={{ color: colors.secondaryText, marginBottom: 16 }}>
       Please contact your DriveWise support team through your
       organization's official support channel.
     </Text>
@@ -330,13 +471,13 @@ setPasswordSuccess('Your password has been updated successfully!');
     <Pressable
       onPress={() => setActiveSection('none')}
       style={{
-        backgroundColor: '#333333',
+        backgroundColor: colors.primary,
         padding: 14,
         alignItems: 'center',
         borderRadius: 6,
       }}
     >
-      <Text style={{ color: '#FFFFFF', fontWeight: 'bold' }}>
+      <Text style={{ color: colors.primaryText, fontWeight: 'bold' }}>
         Close Support
       </Text>
     </Pressable>
@@ -347,29 +488,54 @@ setPasswordSuccess('Your password has been updated successfully!');
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
+  appearanceOption: {
+  flexDirection: 'row',
+  alignItems: 'center',
+  padding: 16,
+  borderRadius: 12,
+  marginBottom: 10,
+  gap: 14,
+},
+
+appearanceSymbol: {
+  fontSize: 26,
+  width: 30,
+  textAlign: 'center',
+},
+
+appearanceTitle: {
+  fontSize: 15,
+  fontWeight: '600',
+},
+
+appearanceDescription: {
+  fontSize: 12,
+  marginTop: 4,
+},
   container: {
     flex: 1,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.background,
     padding: 20,
   },
   backText: {
     fontSize: 14,
     marginBottom: 20,
-    color: '#555555',
+    color: colors.secondaryText,
   },
   title: {
     fontSize: 26,
     fontWeight: '700',
-    color: '#222222',
+    color: colors.text,
   },
   subtitle: {
     fontSize: 14,
-    color: '#666666',
+    color: colors.secondaryText,
     marginTop: 6,
     marginBottom: 24,
   },
   sectionTitle: {
+    color: colors.text,
     fontSize: 16,
     fontWeight: '700',
     marginTop: 20,
@@ -378,27 +544,28 @@ const styles = StyleSheet.create({
   row: {
     paddingVertical: 18,
     borderBottomWidth: 1,
-    borderBottomColor: '#DDDDDD',
+    borderBottomColor: colors.border,
     flexDirection: 'row',
     justifyContent: 'space-between',
   },
   rowText: {
     fontSize: 15,
-    color: '#222222',
+    color: colors.text,
   },
   logoutButton: {
     borderWidth: 1,
-    borderColor: '#BBBBBB',
+    borderColor: colors.border,
     padding: 14,
     alignItems: 'center',
     marginTop: 28,
   },
   logoutText: {
+    color: colors.text,
     fontSize: 15,
     fontWeight: '600',
   },
   placeholder: {
     marginTop: 20,
-    color: '#666666',
+    color: colors.secondaryText,
   },
 });

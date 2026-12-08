@@ -46,6 +46,8 @@ import { calculateDrivingScore } from './services/drivingScoreService';
 import DrivingRewards from './Components/DrivingRewards';
 import InsuranceBenefits from './Components/InsuranceBenefits';
 import TripRouteMap from './Components/TripRouteMap';
+import { ThemeProvider, useTheme } from './theme/ThemeContext';
+import type { ThemeColors } from './theme/colors';
 
 
 type Page =
@@ -108,23 +110,31 @@ const calculateAverage = (tripList: Trip[]): number | null => {
   return Math.round(total / scoredTrips.length);
 };
 
-const C = { black: '#262626', gray: '#666666', line: '#BABABA', light: '#F2F2F2', white: '#FFFFFF' };
-function Button({ text, onPress, outline = false }: { text: string; onPress: () => void; outline?: boolean }) {
+function Button({ text, onPress, outline = false }: { text: string; onPress: () => void; outline?: boolean }) { const styles = useAppStyles();
   return <Pressable onPress={onPress} style={[styles.button, outline && styles.outlineButton]}><Text style={[styles.buttonText, outline && styles.outlineButtonText]}>{text}</Text></Pressable>;
 }
-function Section({ children }: { children: React.ReactNode }) { return <View style={styles.section}>{children}</View>; }
-function Box({ children }: { children: React.ReactNode }) { return <View style={styles.card}>{children}</View>; }
-function Heading({ children }: { children: React.ReactNode }) { return <Text style={styles.sectionTitle}>{children}</Text>; }
-function Field({ title, value, onChange, placeholder, secure = false }: { title: string; value: string; onChange: (text: string) => void; placeholder: string; secure?: boolean }) {
-  return <View style={{ marginBottom: 19 }}><Text style={styles.label}>{title}</Text><TextInput value={value} onChangeText={onChange} placeholder={placeholder} placeholderTextColor="#787878" secureTextEntry={secure} autoCapitalize={title === 'Email' || title === 'Parent email' ? 'none' : 'sentences'} style={styles.input} /></View>;
+function Section({ children }: { children: React.ReactNode }) { const styles = useAppStyles(); return <View style={styles.section}>{children}</View>; }
+function Box({ children }: { children: React.ReactNode }) { const styles = useAppStyles(); return <View style={styles.card}>{children}</View>; }
+function Heading({ children }: { children: React.ReactNode }) { const styles = useAppStyles(); return <Text style={styles.sectionTitle}>{children}</Text>; }
+function Field({ title, value, onChange, placeholder, secure = false }: { title: string; value: string; onChange: (text: string) => void; placeholder: string; secure?: boolean }) { const styles = useAppStyles();
+  return <View style={{ marginBottom: 19 }}><Text style={styles.label}>{title}</Text><TextInput value={value} onChangeText={onChange} placeholder={placeholder} placeholderTextColor={styles.placeholder.color} secureTextEntry={secure} autoCapitalize={title === 'Email' || title === 'Parent email' ? 'none' : 'sentences'} style={styles.input} /></View>;
 }
-function TabBar({ page, navigate, parent }: { page: Page; navigate: (p: Page) => void; parent: boolean }) {
+function TabBar({ page, navigate, parent }: { page: Page; navigate: (p: Page) => void; parent: boolean }) { const styles = useAppStyles();
   const tabs: { page: Page; label: string; symbol: string }[] = parent ? [{ page: 'parent', label: 'Home', symbol: '⌂' }, { page: 'links', label: 'Links', symbol: '↗' }] : [
     { page: 'driver', label: 'Home', symbol: '⌂' }, { page: 'history', label: 'Trips', symbol: '☷' }, { page: 'analytics', label: 'Analytics', symbol: '▥' }, { page: 'links', label: 'Links', symbol: '↗' }
   ];
   return <View style={styles.tabs}>{tabs.map(t => <Pressable key={t.label} onPress={() => navigate(t.page)} style={[styles.tab, (page === t.page || (page === 'active' && t.page === 'driver') || (page === 'details' && t.page === 'history')) && styles.activeTab]}><Text style={styles.tabSymbol}>{t.symbol}</Text><Text style={styles.tabLabel}>{t.label}</Text></Pressable>)}</View>;
 }
 export default function App() {
+  return (
+    <ThemeProvider>
+      <DriveWiseApp />
+    </ThemeProvider>
+  );
+}
+function DriveWiseApp() {
+  const { colors, isDark, themeLoading } = useTheme();
+  const styles = useAppStyles();
   const [page, setPage] = useState<Page>('login');
   const mainScrollRef =
     useRef<React.ComponentRef<typeof ScrollView>>(null);
@@ -1007,34 +1017,36 @@ useEffect(() => {
   };
   const isAuth = page === 'login' || page === 'register';
   const [title, subtitle] = headerData[page];
-  if (authLoading) {
+  if (authLoading || themeLoading) {
     return (
-      <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
-        <ActivityIndicator size="large" />
-        <Text>Checking login...</Text>
+      <View style={styles.loadingScreen}>
+        <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} />
+        <ActivityIndicator size="large" color={colors.accent} />
+        <Text style={styles.bodyText}>Checking login...</Text>
       </View>
     );
   }
 
   if (!isAuthenticated && !isAuth) {
     return (
-      <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
-        <Text>Please log in to continue.</Text>
+      <View style={styles.loadingScreen}>
+        <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} />
+        <Text style={styles.bodyText}>Please log in to continue.</Text>
         <Button text="Go to Login" onPress={() => setPage('login')} />
       </View>
     );
   }
-  return <SafeAreaView style={styles.safe}><StatusBar barStyle="dark-content" /><View style={styles.appShell}>
+  return <SafeAreaView style={styles.safe}><StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} /><View style={styles.appShell}>
     <ScrollView
       ref={mainScrollRef}
       style={{ flex: 1 }}
       contentContainerStyle={{ paddingBottom: 26 }}
       keyboardShouldPersistTaps="handled"
     >
-      <View style={styles.header}><Text style={styles.eyebrow}>SMARTPHONE-BASED DRIVER ANALYTICS SYSTEM</Text><Text style={styles.title}>{title}</Text><Text style={styles.subtitle}>{subtitle}</Text></View>
+      {page !== 'settings' && <View style={styles.header}><Text style={styles.eyebrow}>SMARTPHONE-BASED DRIVER ANALYTICS SYSTEM</Text><Text style={styles.title}>{title}</Text><Text style={styles.subtitle}>{subtitle}</Text></View>}
       {notice ? <Pressable onPress={() => setNotice('')} style={styles.notice}><Text style={styles.muted}>{notice}   ×</Text></Pressable> : null}
       {page === 'login' && <Section><Heading>Welcome back.</Heading><Text style={styles.description}>Log in to view your trips or the driving summaries shared with you.</Text><Field title="Email" value={email} onChange={setEmail} placeholder="you@example.com" /><Field title="Password" value={password} onChange={setPassword} placeholder="Enter your password" secure />
-        <View style={{ marginBottom: 16 }}><Text style={styles.label}>Demo account type</Text><View style={styles.choiceRow}><Pressable onPress={() => setParent(false)} style={[styles.choice, !parent && styles.choiceActive]}><Text>Driver</Text></Pressable><Pressable onPress={() => setParent(true)} style={[styles.choice, parent && styles.choiceActive]}><Text>Parent</Text></Pressable></View></View>
+        <View style={{ marginBottom: 16 }}><Text style={styles.label}>Demo account type</Text><View style={styles.choiceRow}><Pressable onPress={() => setParent(false)} style={[styles.choice, !parent && styles.choiceActive]}><Text style={styles.bodyText}>Driver</Text></Pressable><Pressable onPress={() => setParent(true)} style={[styles.choice, parent && styles.choiceActive]}><Text style={styles.bodyText}>Parent</Text></Pressable></View></View>
         <Button text="Login" onPress={signIn} /><Pressable onPress={() => { setNotice(''); setPage('register'); }}><Text style={styles.centered}>New driver?  <Text style={styles.underlined}>Create an account</Text></Text></Pressable><View style={styles.note}><Text style={styles.noteTitle}>For parents</Text><Text style={styles.muted}>A driver’s approval will be required to access driving information in the planned full system.</Text></View></Section>}
       {page === 'register' && (
         <Section>
@@ -1137,9 +1149,9 @@ useEffect(() => {
                   padding: 20,
                   marginRight: 0,
                   borderWidth: 1,
-                  borderColor: '#CCCCCC',
+                  borderColor: colors.border,
                   borderRadius: 12,
-                  backgroundColor: '#FFFFFF',
+                  backgroundColor: colors.card,
                 }}
               >
                 <Heading>{item.title}</Heading>
@@ -1274,14 +1286,14 @@ useEffect(() => {
 
             <View style={styles.spaceBetween}>
               <Text style={styles.muted}>Distance traveled</Text>
-              <Text>{gpsStats.distanceKm.toFixed(2)} km</Text>
+              <Text style={styles.bodyText}>{gpsStats.distanceKm.toFixed(2)} km</Text>
             </View>
 
             <View style={styles.rule} />
 
             <View style={styles.spaceBetween}>
               <Text style={styles.muted}>Current speed</Text>
-              <Text>
+              <Text style={styles.bodyText}>
                 {gpsStats.currentSpeedKmh === null
                   ? "Unavailable"
                   : `${gpsStats.currentSpeedKmh.toFixed(1)} km/h`}
@@ -1292,14 +1304,14 @@ useEffect(() => {
 
             <View style={styles.spaceBetween}>
               <Text style={styles.muted}>Maximum speed</Text>
-              <Text>{gpsStats.maxSpeedKmh.toFixed(1)} km/h</Text>
+              <Text style={styles.bodyText}>{gpsStats.maxSpeedKmh.toFixed(1)} km/h</Text>
             </View>
 
             <View style={styles.rule} />
 
             <View style={styles.spaceBetween}>
               <Text style={styles.muted}>GPS status</Text>
-              <Text>
+              <Text style={styles.bodyText}>
                 {!started
                   ? "Inactive"
                   : gpsStats.route.length > 0
@@ -1312,7 +1324,7 @@ useEffect(() => {
 
             <View style={styles.spaceBetween}>
               <Text style={styles.muted}>Motion sensors</Text>
-              <Text>
+              <Text style={styles.bodyText}>
                 {motionEnabled
                   ? motionStats.samples > 0
                     ? "Connected"
@@ -1325,7 +1337,7 @@ useEffect(() => {
 
             <View style={styles.spaceBetween}>
               <Text style={styles.muted}>Acceleration</Text>
-              <Text>
+              <Text style={styles.bodyText}>
                 {motionStats.currentAcceleration.toFixed(2)} m/s²
               </Text>
             </View>
@@ -1334,7 +1346,7 @@ useEffect(() => {
 
             <View style={styles.spaceBetween}>
               <Text style={styles.muted}>Peak acceleration</Text>
-              <Text>
+              <Text style={styles.bodyText}>
                 {motionStats.maxAcceleration.toFixed(2)} m/s²
               </Text>
             </View>
@@ -1343,7 +1355,7 @@ useEffect(() => {
 
             <View style={styles.spaceBetween}>
               <Text style={styles.muted}>Sudden movements</Text>
-              <Text>{motionStats.suddenMovements}</Text>
+              <Text style={styles.bodyText}>{motionStats.suddenMovements}</Text>
             </View>
           </Box>
 
@@ -1374,8 +1386,8 @@ useEffect(() => {
               )
             }
           >
-            <Text>{range}</Text>
-            <Text>⌄</Text>
+            <Text style={styles.bodyText}>{range}</Text>
+            <Text style={styles.bodyText}>⌄</Text>
           </Pressable>
 
           {/* Summary of filtered trips */}
@@ -1446,12 +1458,7 @@ useEffect(() => {
         />
       )}
       {page === 'details' && <Section>
-  <Text
-    onPress={() => setPage('history')}
-    style={styles.back}
-  >
-    ‹ Back to Trip History
-  </Text>
+  <BackButton text="Back to Trip History" onPress={() => setPage('history')} />
 
   <Heading>{chosen.date}</Heading>
 
@@ -1468,13 +1475,13 @@ useEffect(() => {
   </View>
 
   <View style={[styles.summary, styles.spaceBetween]}>
-    <Text>
+    <Text style={styles.bodyText}>
       <Text style={styles.noteTitle}>
         {chosen.minutes} min
       </Text> duration
     </Text>
 
-    <Text>
+    <Text style={styles.bodyText}>
       <Text style={styles.noteTitle}>
         {chosen.distance.toFixed(1)} km
       </Text> distance
@@ -1486,7 +1493,7 @@ useEffect(() => {
   {/* Display the recorded GPS route. */}
   {routeLoading ? (
     <View style={styles.mapPlaceholder}>
-      <ActivityIndicator size="large" color="#333333" />
+      <ActivityIndicator size="large" color={colors.accent} />
       <Text style={styles.muted}>
         Loading recorded route...
       </Text>
@@ -1513,7 +1520,7 @@ useEffect(() => {
       {page === 'analytics' && (
         <Section>
           {historyLoading ? (
-            <ActivityIndicator size="large" color="#333333" />
+            <ActivityIndicator size="large" color={colors.accent} />
           ) : historyError ? (
             <Text style={styles.muted}>
               {historyError}
@@ -1625,12 +1632,7 @@ useEffect(() => {
       {/* Driving rewards and store discounts */}
       {page === 'rewards' && (
         <Section>
-          <Text
-            style={[styles.back, { marginBottom: 16 }]}
-            onPress={() => setPage('driver')}
-          >
-            ‹ Back to Dashboard
-          </Text>
+          <BackButton text="Back to Dashboard" onPress={() => setPage('driver')} />
 
           {/* Store rewards */}
 <DrivingRewards drivingScore={monthlyScore} />
@@ -1641,7 +1643,7 @@ useEffect(() => {
         </Section>
       )}
       {page === 'links' && <Section><Box><Heading>Send linking request</Heading><Field title="Parent email" value={parentEmail} onChange={setParentEmail} placeholder="parent@example.com" /><Button text="Send Request" onPress={() => setNotice(parentEmail.includes('@') ? 'Demo request recorded locally; no email was sent.' : 'Enter a valid parent email.')} /><Text style={[styles.muted, { marginTop: 10 }]}>Approved connections will share only permitted driving summaries.</Text></Box><View style={{ height: 16 }} /><Box><View style={styles.spaceBetween}><Heading>Pending request ({pending ? 1 : 0})</Heading><Text style={styles.muted}>NO ACCESS</Text></View>{pending ? <><Text style={styles.label}>Morgan Lee · Parent</Text><Text style={styles.muted}>Wants to link · Awaiting approval</Text><Text style={[styles.muted, { marginVertical: 12 }]}>Approve to share score, trip summaries and event counts. Reject to share nothing.</Text><View style={styles.choiceRow}><View style={{ flex: 1 }}><Button text="Approve" onPress={() => { setPending(false); setApproved(true); setNotice('Demo connection approved locally.'); }} /></View><View style={{ flex: 1 }}><Button text="Reject" outline onPress={() => { setPending(false); setNotice('Demo request rejected.'); }} /></View></View></> : <Text style={styles.muted}>No pending requests.</Text>}</Box><View style={{ height: 16 }} /><Box><Heading>Approved connection ({approved ? 1 : 0})</Heading>{approved ? <><Text style={styles.label}>Taylor Rivera · Parent</Text><Text style={[styles.muted, { marginVertical: 10 }]}>Shared: score, trip summaries and event counts. Not shared: live location or raw sensor data.</Text><Button text="Remove Connection" outline onPress={() => { setApproved(false); setNotice('Demo connection removed locally.'); }} /><Text style={[styles.muted, { marginTop: 10 }]}>Removing ends this simulated parent connection.</Text></> : <Text style={styles.muted}>No approved connections.</Text>}</Box></Section>}
-      {page === 'parent' && <Section><View style={styles.spaceBetween}><Heading>Linked drivers (2)</Heading><Text style={styles.underlined} onPress={() => setPage('links')}>Manage links</Text></View><Text style={[styles.muted, { marginVertical: 14 }]}>Authorized summaries · Last 7 days · Demo data</Text><Box><View style={styles.spaceBetween}><Heading>Alex Rivera</Heading><Text>Driver approved</Text></View><View style={styles.spaceBetween}><Text style={styles.bigScore}>{score ?? "N/A"}<Text style={styles.scoreSuffix}>{score !== null ? " / 100" : ""}</Text></Text><Text style={styles.muted}>{trips.length} completed trips{'\n'}{totalKm.toFixed(1)} km</Text></View><Text>Latest: Nov 2 · 28 min · 18.4 km</Text><Text style={[styles.muted, { marginTop: 8 }]}>Speeding {events.speeding} · Braking {events.braking} · Acceleration {events.acceleration}</Text><View style={styles.rule} /><Text style={styles.muted}>Shared by Alex: score, trip summaries and event counts.</Text></Box><View style={{ height: 16 }} /><Box><Heading>Sam Rivera</Heading><View style={styles.spaceBetween}><Text style={styles.bigScore}>91<Text style={styles.scoreSuffix}> / 100</Text></Text><Text style={styles.muted}>4 completed trips{'\n'}62.3 km</Text></View><View style={styles.rule} /><Text style={styles.muted}>Shared by Sam: score and weekly totals only. Trip details and events are not authorized.</Text></Box><View style={styles.note}><Text style={styles.noteTitle}>Driver-controlled access</Text><Text style={styles.muted}>Only approved information is shown. Live location and raw sensor data are not shared.</Text></View><View style={{ marginTop: 15 }}>
+      {page === 'parent' && <Section><View style={styles.spaceBetween}><Heading>Linked drivers (2)</Heading><Text style={styles.underlined} onPress={() => setPage('links')}>Manage links</Text></View><Text style={[styles.muted, { marginVertical: 14 }]}>Authorized summaries · Last 7 days · Demo data</Text><Box><View style={styles.spaceBetween}><Heading>Alex Rivera</Heading><Text style={styles.bodyText}>Driver approved</Text></View><View style={styles.spaceBetween}><Text style={styles.bigScore}>{score ?? "N/A"}<Text style={styles.scoreSuffix}>{score !== null ? " / 100" : ""}</Text></Text><Text style={styles.muted}>{trips.length} completed trips{'\n'}{totalKm.toFixed(1)} km</Text></View><Text style={styles.bodyText}>Latest: Nov 2 · 28 min · 18.4 km</Text><Text style={[styles.muted, { marginTop: 8 }]}>Speeding {events.speeding} · Braking {events.braking} · Acceleration {events.acceleration}</Text><View style={styles.rule} /><Text style={styles.muted}>Shared by Alex: score, trip summaries and event counts.</Text></Box><View style={{ height: 16 }} /><Box><Heading>Sam Rivera</Heading><View style={styles.spaceBetween}><Text style={styles.bigScore}>91<Text style={styles.scoreSuffix}> / 100</Text></Text><Text style={styles.muted}>4 completed trips{'\n'}62.3 km</Text></View><View style={styles.rule} /><Text style={styles.muted}>Shared by Sam: score and weekly totals only. Trip details and events are not authorized.</Text></Box><View style={styles.note}><Text style={styles.noteTitle}>Driver-controlled access</Text><Text style={styles.muted}>Only approved information is shown. Live location and raw sensor data are not shared.</Text></View><View style={{ marginTop: 15 }}>
         <Button text="Switch account" outline onPress={logout} />
       </View>
       </Section>}
@@ -1649,7 +1651,7 @@ useEffect(() => {
     {!isAuth && <TabBar page={page} navigate={p => { setNotice(''); setPage(p); }} parent={parent} />}
   </View></SafeAreaView>;
 }
-function TripRow({ trip, open }: { trip: Trip; open: () => void }) { return <Pressable onPress={open} style={styles.tripRow}><View style={{ flex: 1 }}><Text style={styles.tripName}>{trip.date} · {trip.start}</Text><Text style={styles.muted}>{trip.minutes} min · {trip.distance.toFixed(1)} km</Text></View><Text style={styles.tripScore}>{trip.score ?? "N/A"}<Text style={styles.scoreSuffix}>{trip.score !== null ? " /100" : ""}</Text></Text><Text style={styles.chevron}>›</Text></Pressable>; }
+function TripRow({ trip, open }: { trip: Trip; open: () => void }) { const styles = useAppStyles(); return <Pressable onPress={open} style={styles.tripRow}><View style={{ flex: 1 }}><Text style={styles.tripName}>{trip.date} · {trip.start}</Text><Text style={styles.muted}>{trip.minutes} min · {trip.distance.toFixed(1)} km</Text></View><Text style={styles.tripScore}>{trip.score ?? "N/A"}<Text style={styles.scoreSuffix}>{trip.score !== null ? " /100" : ""}</Text></Text><Text style={styles.chevron}>›</Text></Pressable>; }
 function EventRow({
   label,
   count,
@@ -1658,7 +1660,7 @@ function EventRow({
   label: string;
   count: number | null;
   sub?: string;
-}) {
+}) { const styles = useAppStyles();
   return (
     <View style={styles.eventRow}>
       <View>
@@ -1678,6 +1680,26 @@ function EventRow({
       </Text>
     </View>
   );
-} const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: C.white }, appShell: { flex: 1, width: '100%', maxWidth: 470, alignSelf: 'center', backgroundColor: C.white, borderColor: '#DEDEDE', borderWidth: 1 }, header: { paddingHorizontal: 24, paddingTop: 29, paddingBottom: 24, borderBottomWidth: 1, borderBottomColor: C.line }, eyebrow: { fontSize: 11, letterSpacing: 1.1, color: C.gray, marginBottom: 10 }, title: { fontSize: 28, fontWeight: '700', color: C.black }, subtitle: { fontSize: 14, color: C.gray, marginTop: 5 }, section: { paddingHorizontal: 24, paddingTop: 24 }, sectionTitle: { fontSize: 19, fontWeight: '700', color: C.black, marginBottom: 12 }, description: { fontSize: 16, lineHeight: 25, color: C.gray, marginBottom: 28 }, card: { borderWidth: 1, borderColor: C.line, borderRadius: 4, padding: 18 }, label: { fontSize: 15, fontWeight: '500', color: C.black, marginBottom: 9 }, input: { borderWidth: 1, borderColor: C.line, borderRadius: 4, paddingHorizontal: 14, height: 49, fontSize: 15, color: C.black }, button: { backgroundColor: '#353535', borderRadius: 4, alignItems: 'center', justifyContent: 'center', minHeight: 50, padding: 8 }, buttonText: { color: C.white, fontWeight: '700', fontSize: 16 }, outlineButton: { borderWidth: 1, borderColor: '#353535', backgroundColor: C.white }, outlineButtonText: { color: C.black }, centered: { textAlign: 'center', fontSize: 14, marginTop: 20, marginBottom: 12, color: C.gray, lineHeight: 23 }, underlined: { textDecorationLine: 'underline', color: C.black, fontSize: 14 }, muted: { fontSize: 14, lineHeight: 22, color: C.gray }, note: { backgroundColor: C.light, padding: 17, marginTop: 24 }, noteTitle: { fontWeight: '700', fontSize: 16, color: C.black, marginBottom: 6 }, spaceBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }, bigScore: { fontSize: 42, fontWeight: '700', color: C.black, marginVertical: 14 }, scoreSuffix: { fontSize: 16, color: C.gray, fontWeight: '400' }, tripRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 17, borderBottomWidth: 1, borderColor: C.line, gap: 9 }, tripName: { fontSize: 15, color: C.black, marginBottom: 5 }, tripScore: { fontSize: 23, fontWeight: '700', color: C.black }, chevron: { fontSize: 25, color: C.gray }, tabs: { flexDirection: 'row', borderTopWidth: 1, borderColor: C.line, paddingHorizontal: 8, paddingVertical: 7, backgroundColor: C.white }, tab: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 6, borderRadius: 5 }, activeTab: { backgroundColor: '#E8E8E8' }, tabSymbol: { fontSize: 27, color: C.black }, tabLabel: { fontSize: 12, color: C.black }, timerBlock: { alignItems: 'center', paddingVertical: 48 }, timer: { fontSize: 49, fontWeight: '500', color: C.black, marginVertical: 12 }, rule: { borderBottomWidth: 1, borderColor: C.line, marginVertical: 15 }, summary: { backgroundColor: C.light, padding: 20, flexDirection: 'row', justifyContent: 'space-between', marginVertical: 22 }, summaryNumber: { fontSize: 26, fontWeight: '700', color: C.black }, selectRow: { borderWidth: 1, borderColor: C.line, padding: 15, flexDirection: 'row', justifyContent: 'space-between' }, back: { fontSize: 16, color: C.black, marginBottom: 24 }, mapPlaceholder: { backgroundColor: C.light, borderWidth: 1, borderColor: C.line, height: 170, alignItems: 'center', justifyContent: 'center', marginVertical: 14 }, track: { height: 10, backgroundColor: '#E4E4E4', marginVertical: 16 }, fill: { height: '100%', backgroundColor: '#666666' }, eventRow: { paddingVertical: 21, borderBottomWidth: 1, borderColor: C.line, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }, eventCount: { fontSize: 26, fontWeight: '700', color: C.black }, notice: { backgroundColor: '#FFF4DB', padding: 12, marginHorizontal: 24, marginTop: 12 }, choiceRow: { flexDirection: 'row', gap: 10 }, choice: { flex: 1, padding: 13, borderWidth: 1, borderColor: C.line, alignItems: 'center' }, choiceActive: { backgroundColor: '#E6E6E6', borderColor: C.black }
+}
+
+function BackButton({ text, onPress }: { text: string; onPress: () => void }) {
+  const styles = useAppStyles();
+  return (
+    <Pressable accessibilityRole="button" onPress={onPress} style={styles.backButton}>
+      <Text style={styles.back}>‹  {text}</Text>
+    </Pressable>
+  );
+}
+
+function useAppStyles() {
+  const { colors } = useTheme();
+  return React.useMemo(() => createStyles(colors), [colors]);
+}
+
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
+  bodyText: { color: colors.text },
+  placeholder: { color: colors.placeholder },
+  loadingScreen: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: colors.background },
+  backButton: { alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center', paddingHorizontal: 18, borderRadius: 999, backgroundColor: colors.backButtonBackground, marginBottom: 24 },
+  safe: { flex: 1, backgroundColor: colors.background }, appShell: { flex: 1, width: '100%', maxWidth: 470, alignSelf: 'center', backgroundColor: colors.background, borderColor: colors.border, borderWidth: 1 }, header: { paddingHorizontal: 24, paddingTop: 29, paddingBottom: 24, borderBottomWidth: 1, borderBottomColor: colors.border }, eyebrow: { fontSize: 11, letterSpacing: 1.1, color: colors.secondaryText, marginBottom: 10 }, title: { fontSize: 28, fontWeight: '700', color: colors.text }, subtitle: { fontSize: 14, color: colors.secondaryText, marginTop: 5 }, section: { paddingHorizontal: 24, paddingTop: 24 }, sectionTitle: { fontSize: 19, fontWeight: '700', color: colors.text, marginBottom: 12 }, description: { fontSize: 16, lineHeight: 25, color: colors.secondaryText, marginBottom: 28 }, card: { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderRadius: 4, padding: 18 }, label: { fontSize: 15, fontWeight: '500', color: colors.text, marginBottom: 9 }, input: { borderWidth: 1, borderColor: colors.border, borderRadius: 4, paddingHorizontal: 14, height: 49, fontSize: 15, color: colors.text }, button: { backgroundColor: colors.primary, borderRadius: 4, alignItems: 'center', justifyContent: 'center', minHeight: 50, padding: 8 }, buttonText: { color: colors.primaryText, fontWeight: '700', fontSize: 16 }, outlineButton: { borderWidth: 1, borderColor: colors.primary, backgroundColor: colors.background }, outlineButtonText: { color: colors.text }, centered: { textAlign: 'center', fontSize: 14, marginTop: 20, marginBottom: 12, color: colors.secondaryText, lineHeight: 23 }, underlined: { textDecorationLine: 'underline', color: colors.text, fontSize: 14 }, muted: { fontSize: 14, lineHeight: 22, color: colors.secondaryText }, note: { backgroundColor: colors.surface, padding: 17, marginTop: 24 }, noteTitle: { fontWeight: '700', fontSize: 16, color: colors.text, marginBottom: 6 }, spaceBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }, bigScore: { fontSize: 42, fontWeight: '700', color: colors.text, marginVertical: 14 }, scoreSuffix: { fontSize: 16, color: colors.secondaryText, fontWeight: '400' }, tripRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 17, borderBottomWidth: 1, borderColor: colors.border, gap: 9 }, tripName: { fontSize: 15, color: colors.text, marginBottom: 5 }, tripScore: { fontSize: 23, fontWeight: '700', color: colors.text }, chevron: { fontSize: 25, color: colors.secondaryText }, tabs: { flexDirection: 'row', borderTopWidth: 1, borderColor: colors.border, paddingHorizontal: 8, paddingVertical: 7, backgroundColor: colors.background }, tab: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 6, borderRadius: 5 }, activeTab: { backgroundColor: colors.backButtonBackground }, tabSymbol: { fontSize: 27, color: colors.text }, tabLabel: { fontSize: 12, color: colors.text }, timerBlock: { alignItems: 'center', paddingVertical: 48 }, timer: { fontSize: 49, fontWeight: '500', color: colors.text, marginVertical: 12 }, rule: { borderBottomWidth: 1, borderColor: colors.border, marginVertical: 15 }, summary: { backgroundColor: colors.surface, padding: 20, flexDirection: 'row', justifyContent: 'space-between', marginVertical: 22 }, summaryNumber: { fontSize: 26, fontWeight: '700', color: colors.text }, selectRow: { borderWidth: 1, borderColor: colors.border, padding: 15, flexDirection: 'row', justifyContent: 'space-between' }, back: { fontSize: 15, color: colors.backButtonText, fontWeight: '600' }, mapPlaceholder: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, height: 170, alignItems: 'center', justifyContent: 'center', marginVertical: 14 }, track: { height: 10, backgroundColor: colors.border, marginVertical: 16 }, fill: { height: '100%', backgroundColor: colors.accent }, eventRow: { paddingVertical: 21, borderBottomWidth: 1, borderColor: colors.border, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }, eventCount: { fontSize: 26, fontWeight: '700', color: colors.text }, notice: { backgroundColor: colors.warningBackground, padding: 12, marginHorizontal: 24, marginTop: 12 }, choiceRow: { flexDirection: 'row', gap: 10 }, choice: { flex: 1, padding: 13, borderWidth: 1, borderColor: colors.border, alignItems: 'center' }, choiceActive: { backgroundColor: colors.backButtonBackground, borderColor: colors.text }
 });
