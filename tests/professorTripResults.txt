@@ -1,0 +1,22 @@
+
+DRIVEWISE - PROFESSOR DATASET TEST
+
+┌────────────────────────────┬───────────────────────────────┐
+│ (index)                    │ Values                        │
+├────────────────────────────┼───────────────────────────────┤
+│ Original GPS records       │ 622                           │
+│ Accepted GPS records       │ 616                           │
+│ Rejected timestamps        │ 6                             │
+│ Rejected GPS jumps         │ 0                             │
+│ Duration (seconds)         │ 662                           │
+│ Distance (km)              │ '6.405'                       │
+│ Maximum speed (km/h)       │ '83.70'                       │
+│ Valid speed-change samples │ 612                           │
+│ Harsh braking events       │ 0                             │
+│ Rapid acceleration events  │ 0                             │
+│ Driving score              │ 100                           │
+│ Motion sensor data         │ 'Unavailable'                 │
+│ GPS accuracy               │ 'Unavailable - assumed valid' │
+└────────────────────────────┴───────────────────────────────┘
+
+Test completed successfully.
