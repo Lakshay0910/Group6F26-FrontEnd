@@ -1,43 +1,58 @@
 import { useTheme } from '../theme/ThemeContext';
 import type { ThemeColors } from '../theme/colors';
-import React from 'react';
-import { View, StyleSheet, Text } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { View, Text, StyleSheet } from 'react-native';
 import MapView, { Marker, Polyline } from 'react-native-maps';
 import type { SavedRoutePoint } from '../services/tripRouteService';
 
 type Props = {
   route: SavedRoutePoint[];
+  live?: boolean;
 };
 
-export default function TripRouteMap({ route }: Props) {
+export default function TripRouteMap({
+  route,
+  live = false,
+}: Props) {
   const { colors } = useTheme();
   const styles = React.useMemo(() => createStyles(colors), [colors]);
-  // Reference used to adjust the map camera.
-  const mapRef = React.useRef<MapView>(null);
 
-  // Convert saved GPS points into map coordinates.
+  const mapRef = useRef<MapView>(null);
+  const [mapReady, setMapReady] = useState(false);
+
   const coordinates = route.map(point => ({
     latitude: point.latitude,
     longitude: point.longitude,
   }));
 
-  // Handle trips without recorded GPS coordinates.
-  if (coordinates.length === 0) {
-    return (
-      <View style={styles.placeholder}>
-        <Text style={styles.message}>
-          No GPS route recorded for this trip.
-        </Text>
-      </View>
-    );
-  }
-
   const start = coordinates[0];
   const end = coordinates[coordinates.length - 1];
 
-  // Adjust the camera to display the entire route.
+  const latitude = end?.latitude;
+  const longitude = end?.longitude;
+
+  // Follow the latest GPS position during an active trip.
+  useEffect(() => {
+    if (!live || !mapReady ||
+        latitude === undefined ||
+        longitude === undefined) {
+      return;
+    }
+
+    mapRef.current?.animateCamera(
+      {
+        center: {
+          latitude,
+          longitude,
+        },
+      },
+      { duration: 500 }
+    );
+  }, [live, mapReady, latitude, longitude]);
+
+  // Display the complete route for completed trips.
   const fitRoute = () => {
-    if (coordinates.length > 1) {
+    if (!live && coordinates.length > 1) {
       mapRef.current?.fitToCoordinates(coordinates, {
         edgePadding: {
           top: 50,
@@ -50,80 +65,101 @@ export default function TripRouteMap({ route }: Props) {
     }
   };
 
+  if (coordinates.length === 0) {
+    return (
+      <View style={styles.placeholder}>
+        <Text style={styles.message}>
+          {live
+            ? 'Waiting for GPS location...'
+            : 'No GPS route recorded for this trip.'}
+        </Text>
+      </View>
+    );
+  }
+
   return (
-    <View style={styles.container}>
+    <View>
       <MapView
         ref={mapRef}
         style={styles.map}
         initialRegion={{
-          latitude: start.latitude,
-          longitude: start.longitude,
-          latitudeDelta: 0.02,
-          longitudeDelta: 0.02,
+          latitude: live ? end.latitude : start.latitude,
+          longitude: live ? end.longitude : start.longitude,
+          latitudeDelta: live ? 0.005 : 0.02,
+          longitudeDelta: live ? 0.005 : 0.02,
         }}
-        onMapReady={fitRoute}
+        onMapReady={() => {
+          setMapReady(true);
+          fitRoute();
+        }}
         onLayout={fitRoute}
         scrollEnabled
         zoomEnabled
       >
-        {/* Display the recorded driving route. */}
-        <Polyline
-          coordinates={coordinates}
-          strokeColor={colors.accent}
-          strokeWidth={4}
-        />
+        {coordinates.length > 1 && (
+          <Polyline
+            coordinates={coordinates}
+            strokeColor={colors.accent}
+            strokeWidth={5}
+          />
+        )}
 
-        {/* Starting location. */}
         <Marker
           coordinate={start}
-          title="Trip Start"
+          title="Start location"
           pinColor="green"
         />
 
-        {/* Ending location. */}
-        {coordinates.length > 1 && (
+        {live ? (
           <Marker
             coordinate={end}
-            title="Trip End"
-            pinColor="red"
+            title="Current location"
+            pinColor="blue"
           />
+        ) : (
+          coordinates.length > 1 && (
+            <Marker
+              coordinate={end}
+              title="End location"
+              pinColor="red"
+            />
+          )
         )}
       </MapView>
 
-      <Text style={styles.caption}>
+      <Text style={styles.message}>
         {coordinates.length} recorded GPS coordinates
       </Text>
+
+      {live && (
+        <Text style={styles.message}>
+          Live GPS tracking enabled
+        </Text>
+      )}
     </View>
   );
 }
 
-const createStyles = (colors: ThemeColors) => StyleSheet.create({
-  container: {
-    marginVertical: 14,
-  },
-  map: {
-    width: '100%',
-    height: 280,
-    borderRadius: 8,
-  },
-  caption: {
-    fontSize: 12,
-    color: colors.secondaryText,
-    textAlign: 'center',
-    marginTop: 8,
-  },
-  placeholder: {
-    height: 170,
-    backgroundColor: colors.surface,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginVertical: 14,
-    borderRadius: 8,
-    padding: 16,
-  },
-  message: {
-    fontSize: 14,
-    color: colors.secondaryText,
-    textAlign: 'center',
-  },
-});
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    map: {
+      width: '100%',
+      height: 280,
+      borderRadius: 8,
+      marginVertical: 12,
+    },
+    placeholder: {
+      minHeight: 170,
+      backgroundColor: colors.surface,
+      justifyContent: 'center',
+      alignItems: 'center',
+      borderRadius: 8,
+      padding: 16,
+    },
+    message: {
+      fontSize: 14,
+      color: colors.secondaryText,
+      textAlign: 'center',
+      marginTop: 8,
+    },
+  });
