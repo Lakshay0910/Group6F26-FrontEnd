@@ -47,3 +47,6 @@ yarn-error.*
 
 # Firebase Admin private credentials
 backend/secrets/
+# Private GPS testing datasets
+/tests/fixtures/*.csv
+/tests/fixtures/*.json

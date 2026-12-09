@@ -136,3 +136,20 @@ console.table({
 });
 
 console.log('\nTest completed successfully.');
+
+// Export the filtered dataset for application replay.
+if (process.argv.includes('--export-replay')) {
+    const { writeFileSync } = await import('node:fs');
+
+    writeFileSync(
+        'tests/fixtures/professorReplay.json',
+        JSON.stringify({
+            durationSeconds,
+            distanceKm,
+            maxSpeedKmh,
+            route,
+        })
+    );
+
+    console.log('Replay dataset exported successfully.');
+}
