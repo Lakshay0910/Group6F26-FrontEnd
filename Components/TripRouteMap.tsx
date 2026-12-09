@@ -6,22 +6,26 @@ import type { SavedRoutePoint } from '../services/tripRouteService';
 
 type Props = {
   route: SavedRoutePoint[];
+  live?: boolean;
 };
 
 // Fallback component for platforms without native maps.
-export default function TripRouteMap({ route }: Props) {
+export default function TripRouteMap({ route, live = false }: Props) {
   const { colors } = useTheme();
   const styles = React.useMemo(() => createStyles(colors), [colors]);
+
   return (
     <View style={styles.container}>
       {route.length === 0 ? (
         <Text style={styles.message}>
-          No GPS route recorded for this trip.
+          {live
+            ? 'Waiting for GPS location...'
+            : 'No GPS route recorded for this trip.'}
         </Text>
       ) : (
         <>
           <Text style={styles.title}>
-            GPS route recorded
+            {live ? 'Live GPS tracking' : 'GPS route recorded'}
           </Text>
 
           <Text style={styles.message}>

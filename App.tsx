@@ -1300,7 +1300,21 @@ useEffect(() => {
               Hours : Minutes : Seconds
             </Text>
           </View>
+{/* Live driving route */}
+<Box>
+  <Heading>Live driving route</Heading>
 
+  <TripRouteMap
+    live={started}
+    route={gpsStats.route.map(point => ({
+      latitude: point.latitude,
+      longitude: point.longitude,
+      speed_kmh: point.speedKmh,
+      accuracy_m: point.accuracy,
+      recorded_at: new Date(point.timestamp).toISOString(),
+    }))}
+  />
+</Box>
           {/* Live GPS information */}
           <Box>
             <Heading>Live trip information</Heading>
